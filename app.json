@@ -70,6 +70,13 @@
         {
           "cameraPermission": "Feloos uses the camera to photograph a receipt and read its total on the phone."
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Feloos uses the microphone so you can say an expense out loud instead of typing it.",
+          "speechRecognitionPermission": "Feloos uses speech recognition to turn what you say into a transaction on this phone."
+        }
       ]
     ],
     "extra": {

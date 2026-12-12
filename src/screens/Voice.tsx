@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing } from '../theme';
 import { Button, Card, Field, Text, useLayout } from '../components/ui';
@@ -18,7 +18,9 @@ type RecognitionLike = {
   onend: (() => void) | null;
 };
 
-function createRecognition(): RecognitionLike | null {
+/** Browser speech recognition, used only when the app runs in a browser. */
+function createWebRecognition(): RecognitionLike | null {
+  if (Platform.OS !== 'web') return null;
   const scope = globalThis as unknown as {
     SpeechRecognition?: new () => RecognitionLike;
     webkitSpeechRecognition?: new () => RecognitionLike;
@@ -32,34 +34,86 @@ function createRecognition(): RecognitionLike | null {
   }
 }
 
+/** The phone's own speech recognition (Android SpeechRecognizer / iOS Speech). */
+function loadNativeSpeech(): any | null {
+  if (Platform.OS === 'web') return null;
+  try {
+    return require('expo-speech-recognition');
+  } catch {
+    return null;
+  }
+}
+
 export function Voice({ nav }: { nav: Nav }) {
   const { state, t, lang, money, actions } = useStore();
   const layout = useLayout();
   const [listening, setListening] = useState(false);
   const [text, setText] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
   const [supported, setSupported] = useState(true);
   const recognition = useRef<RecognitionLike | null>(null);
+  const nativeSubs = useRef<{ remove: () => void }[]>([]);
 
   const parsed = text.trim() ? parseExpenseSentence(text) : null;
   const account = state.accounts[0];
 
   useEffect(() => {
-    setSupported(Boolean(createRecognition()));
+    const native = loadNativeSpeech();
+    setSupported(Boolean(native) || Boolean(createWebRecognition()));
     return () => {
       try {
         recognition.current?.stop();
       } catch {
         // ignore
       }
+      nativeSubs.current.forEach((sub) => sub.remove());
+      nativeSubs.current = [];
     };
   }, []);
 
-  const start = () => {
-    const engine = recognition.current ?? createRecognition();
-    if (!engine) {
-      setSupported(false);
-      return;
+  const startNative = async (): Promise<boolean> => {
+    const speech = loadNativeSpeech();
+    if (!speech?.ExpoSpeechRecognitionModule) return false;
+    const module = speech.ExpoSpeechRecognitionModule;
+    try {
+      if (typeof module.isRecognitionAvailable === 'function' && !module.isRecognitionAvailable()) {
+        setNotice(t('voiceUnavailableDevice'));
+        return true;
+      }
+      const permission = await module.requestPermissionsAsync();
+      if (!permission?.granted) {
+        setNotice(t('voicePermission'));
+        return true;
+      }
+      nativeSubs.current.forEach((sub) => sub.remove());
+      nativeSubs.current = [
+        module.addListener('result', (event: { results?: { transcript?: string }[] }) => {
+          const heard = event?.results?.[0]?.transcript ?? '';
+          if (heard) setText(heard);
+        }),
+        module.addListener('end', () => setListening(false)),
+        module.addListener('error', (event: { error?: string }) => {
+          setListening(false);
+          setNotice(event?.error === 'no-speech' ? t('voiceNoSpeech') : t('voiceError'));
+        }),
+      ];
+      module.start({
+        lang: lang === 'ar' ? 'ar-EG' : 'en-US',
+        interimResults: false,
+        continuous: false,
+      });
+      setListening(true);
+      setNotice(null);
+      return true;
+    } catch {
+      setNotice(t('voiceError'));
+      return true;
     }
+  };
+
+  const startWeb = (): boolean => {
+    const engine = recognition.current ?? createWebRecognition();
+    if (!engine) return false;
     recognition.current = engine;
     engine.lang = lang === 'ar' ? 'ar-EG' : 'en-US';
     engine.continuous = false;
@@ -73,9 +127,29 @@ export function Voice({ nav }: { nav: Nav }) {
     try {
       engine.start();
       setListening(true);
+      setNotice(null);
+      return true;
     } catch {
       setListening(false);
+      return false;
     }
+  };
+
+  const start = async () => {
+    if (listening) {
+      try {
+        loadNativeSpeech()?.ExpoSpeechRecognitionModule?.stop();
+        recognition.current?.stop();
+      } catch {
+        // ignore
+      }
+      setListening(false);
+      return;
+    }
+    if (await startNative()) return;
+    if (startWeb()) return;
+    setSupported(false);
+    setNotice(t('voiceUnsupported'));
   };
 
   const add = () => {
@@ -111,7 +185,7 @@ export function Voice({ nav }: { nav: Nav }) {
         </Text>
 
         <Pressable onPress={start} style={[styles.mic, listening && { backgroundColor: colors.danger }]}>
-          <MaterialCommunityIcons name="microphone" size={40} color={colors.white} />
+          <MaterialCommunityIcons name={listening ? 'stop' : 'microphone'} size={40} color={colors.white} />
         </Pressable>
         <Text size={13} weight="medium" color={listening ? colors.danger : colors.inkSoft}>
           {listening ? t('voiceListening') : t('voiceTap')}
@@ -120,6 +194,12 @@ export function Voice({ nav }: { nav: Nav }) {
         {!supported ? (
           <Text size={12} color={colors.warn} align="center">
             {t('voiceUnsupported')}
+          </Text>
+        ) : null}
+
+        {notice ? (
+          <Text size={12} color={colors.warn} align="center">
+            {notice}
           </Text>
         ) : null}
 
@@ -188,5 +268,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tag: { backgroundColor: colors.primaryFaint, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill },
+  tag: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+  },
 });
