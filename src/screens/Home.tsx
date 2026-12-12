@@ -226,7 +226,7 @@ export function Home({ nav }: { nav: Nav }) {
           <Text weight="semibold" size={16}>
             {t('recent')}
           </Text>
-          <Pressable onPress={() => nav.go('reports')} hitSlop={6}>
+          <Pressable onPress={() => nav.go('transactions')} hitSlop={6}>
             <Text size={13} weight="medium" color={colors.primary}>
               {t('seeAll')}
             </Text>
