@@ -3,7 +3,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } 
 import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Button, Card, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { ocrAvailable, readReceiptText, type OcrAttempt } from '../lib/ocr';
@@ -372,7 +372,7 @@ export function Receipt({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   header: { alignItems: 'center', padding: spacing.lg, gap: spacing.sm },
   cameraHeader: { alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.md, gap: spacing.sm },
   closeBtn: {
@@ -460,4 +460,4 @@ const styles = StyleSheet.create({
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
   rawToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'center', paddingVertical: spacing.xs },
-});
+}));

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Card, Chip, Field, Header, Screen, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { askData, type AskAnswer } from '../lib/askData';
@@ -123,7 +123,7 @@ export function Ask({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   suggestion: {
     alignItems: 'center',
     gap: spacing.sm,
@@ -159,4 +159,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Button, Card, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { parseExpenseSentence } from '../lib/parseExpense';
@@ -296,7 +296,7 @@ export function Voice({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   header: { alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg },
   close: {
@@ -331,4 +331,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
   },
-});
+}));

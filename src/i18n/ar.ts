@@ -205,6 +205,11 @@ export const ar: Dict = {
   voiceAdd: 'أضفها',
 
   settingsTitle: 'الإعدادات',
+  sectionAppearance: 'المظهر',
+  theme: 'الثيم',
+  themeSystem: 'النظام',
+  themeLight: 'فاتح',
+  themeDark: 'غامق',
   sectionGeneral: 'عام',
   sectionMoney: 'الفلوس',
   sectionPrivacy: 'الخصوصية',

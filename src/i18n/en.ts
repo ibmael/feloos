@@ -217,6 +217,11 @@ export const en = {
 
   // settings
   settingsTitle: 'Settings',
+  sectionAppearance: 'Appearance',
+  theme: 'Theme',
+  themeSystem: 'System',
+  themeLight: 'Light',
+  themeDark: 'Dark',
   sectionGeneral: 'General',
   sectionMoney: 'Money',
   sectionPrivacy: 'Privacy',

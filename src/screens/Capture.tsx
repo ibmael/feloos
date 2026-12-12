@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing, type as typeScale } from '../theme';
+import { colors, radius, spacing, type as typeScale, themedStyles } from '../theme';
 import { Button, Card, Chip, Header, Screen, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { parseBankMessage, type ParsedMessage } from '../lib/parseBankMessage';
@@ -128,7 +128,7 @@ export function Capture({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   textarea: {
     minHeight: 120,
     backgroundColor: colors.cardMuted,
@@ -139,4 +139,4 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     color: colors.ink,
   },
-});
+}));

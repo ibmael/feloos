@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, shadow, spacing } from '../theme';
+import { colors, radius, shadow, spacing, themedStyles } from '../theme';
 import { Button, Card, CountryBadge, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { CURRENCIES, COUNTRIES, currencyForCountry, type CountryCode, type CurrencyCode } from '../lib/money';
@@ -200,7 +200,7 @@ export function Onboarding() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   scroll: { padding: spacing.xl, paddingTop: spacing.xxl, gap: spacing.xl, flexGrow: 1 },
   progressRow: { flexDirection: 'row', gap: 6 },
@@ -240,4 +240,4 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-});
+}));

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Card, CategoryBadge, EmptyState, Header, Screen, Segmented, Text, useLayout } from '../components/ui';
 import { Bars, Donut } from '../components/charts';
 import { useStore } from '../store';
@@ -187,7 +187,7 @@ export function Reports({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   placeBadge: {
     width: 34,
@@ -197,4 +197,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

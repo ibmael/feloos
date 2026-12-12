@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AnimatedBar, PressScale } from './motion';
-import { colors, radius, shadow, spacing, type, type Weight } from '../theme';
+import { colors, radius, shadow, spacing, type, type Weight, themedStyles } from '../theme';
 import { useStore } from '../store';
 
 export type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -208,7 +208,7 @@ export function Button({
 }) {
   const layout = useLayout();
   const palette = {
-    primary: { bg: colors.primary, fg: colors.white, border: colors.primary },
+    primary: { bg: colors.primaryButton, fg: colors.white, border: colors.primaryButton },
     soft: { bg: colors.primarySoft, fg: colors.primary, border: colors.primarySoft },
     ghost: { bg: 'transparent', fg: colors.inkSoft, border: colors.borderStrong },
     danger: { bg: colors.dangerSoft, fg: colors.danger, border: colors.dangerSoft },
@@ -541,7 +541,7 @@ export function ToastHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
   card: {
     backgroundColor: colors.card,
@@ -659,4 +659,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     ...shadow,
   },
-});
+}));
