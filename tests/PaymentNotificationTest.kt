@@ -18,5 +18,19 @@ fun main() {
   check(PaymentNotification.parseSms("cibeg", "Purchase of EGP 450.00 on card ending 4417 at CARREFOUR MAADI")?.amount == 450.0)
   check(PaymentNotification.parseSms("NBE", "كود التحقق لشراء بقيمة 200 EGP هو 9876") == null)
   check(PaymentNotification.parseSms("+201000000000", "Purchase of EGP 450.00") == null)
-  println("17 payment parser assertions passed")
+  for ((text, category) in listOf(
+    "Salary credited EGP 10,000.00" to "salary",
+    "Salary paid EGP 10,000.00" to "salary",
+    "تم صرف المرتب ١٠٠٠ جنيه" to "salary",
+    "You received EGP 900.00 from Ahmed Ali" to "personTransfer",
+    "You received EGP 900.00 from a bank account" to "unsortedIncome",
+    "You received EGP 900.00" to "unsortedIncome",
+    "تم استلام ٧٠٠ جنيه من شخص" to "personTransfer"
+  )) {
+    val result = PaymentNotification.parse(ip, "", text)
+    check(result?.kind == "income" && result.incomeClass == category) { "Incorrect income classification: $result" }
+  }
+  check(PaymentNotification.parse(cib, "", "Salary deposit pending EGP 1000") == null)
+  check(PaymentNotification.parse(cib, "", "Purchase credited and debited EGP 1000") == null)
+  println("26 payment parser assertions passed")
 }

@@ -76,7 +76,7 @@ function Root() {
 
   const [captureId, setCaptureId] = useState<string>();
   const go = useCallback((route: Route, id?: string) => {
-    if (route === 'capture-review') setCaptureId(id);
+    if (route === 'capture-review' || route === 'edit-txn') setCaptureId(id);
     setStack((prev) => [...prev, route]);
   }, []);
   const back = useCallback(() => {
@@ -130,6 +130,10 @@ function Root() {
         return <Budgets nav={nav} />;
       case 'settings':
         return <Settings nav={nav} />;
+      case 'edit-txn': {
+        const txn = state.txns.find((item) => item.id === captureId);
+        return txn ? <AddTransaction key={txn.id} nav={nav} savedTxn={txn} /> : <Capture nav={nav} />;
+      }
       case 'capture-review': {
         const capture = state.captures.find((item) => item.id === captureId);
         return capture ? <AddTransaction key={capture.id} nav={nav} capture={capture} /> : <Capture nav={nav} />;

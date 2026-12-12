@@ -6,7 +6,7 @@ import { Avatar, Button, Card, CategoryBadge, Chip, EmptyState, IconButton, Prog
 import { CountUp, FadeIn } from '../components/motion';
 import { useStore } from '../store';
 import { monthKey, monthLabel, monthShort, dayLabel, monthRange, lastMonths, shortDate } from '../lib/dates';
-import { budgetUsage, dailyMoney, monthBudgetTotal, spendTotal } from '../lib/selectors';
+import { budgetUsage, dailyMoney, incomeTotal, monthBudgetTotal, spendTotal } from '../lib/selectors';
 import { CURRENCIES } from '../lib/money';
 import { categoryIcon, categoryColor, categoryTint } from '../lib/categories';
 import type { Nav } from '../nav';
@@ -19,6 +19,7 @@ export function Home({ nav }: { nav: Nav }) {
   const months = useMemo(() => lastMonths(7), []);
   const range = useMemo(() => monthRange(month), [month]);
   const spent = spendTotal(state, range);
+  const income = incomeTotal(state, range);
   const budgetTotal = monthBudgetTotal(state);
   const usage = budgetUsage(state, month);
   const daily = dailyMoney(state);
@@ -78,6 +79,10 @@ export function Home({ nav }: { nav: Nav }) {
               format={(value) => num(value, 0)}
               textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 38, letterSpacing: -1, color: colors.ink }}
             />
+          </View>
+          <View style={{ flexDirection: layout.row, flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.sm }}>
+            <Text size={12} color={colors.positive}>{t('income')} · {money(income)}</Text>
+            <Text size={12} color={colors.inkSoft}>{t('txnNet')} · {money(income - spent)}</Text>
           </View>
           {budgetTotal > 0 ? (
             <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
@@ -259,7 +264,7 @@ export function Home({ nav }: { nav: Nav }) {
           ) : (
             monthTxns.map((txn, index) => (
               <FadeIn key={txn.id} delay={index * 25}>
-                <Pressable onPress={() => nav.go('reports')} style={[styles.txnRow, { flexDirection: layout.row }]}>
+                <Pressable onPress={() => nav.go('edit-txn', txn.id)} style={[styles.txnRow, { flexDirection: layout.row }]}>
                   <CategoryBadge
                     icon={categoryIcon(txn.category) as never}
                     color={categoryColor(txn.category)}
@@ -271,7 +276,7 @@ export function Home({ nav }: { nav: Nav }) {
                     </Text>
                     <Text size={11} color={colors.muted} align={layout.textAlign}>
                       {txn.kind === 'withdrawal' ? t('withdrawal') : t(`cat.${txn.category}` as 'cat.food')} ·{' '}
-                      {dayLabel(txn.date, lang)}
+                      {dayLabel(txn.date, lang)}{txn.pot ? ` · ${t('txnOtherPot')}: ${txn.pot}` : ''}
                     </Text>
                   </View>
                   <View style={{ alignItems: layout.isRTL ? 'flex-start' : 'flex-end', gap: 2 }}>
