@@ -5,3 +5,11 @@ dist/
 avatar_b64.txt
 /android/
 /ios/
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+credentials.json
