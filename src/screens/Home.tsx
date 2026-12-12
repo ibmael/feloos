@@ -23,6 +23,9 @@ export function Home({ nav }: { nav: Nav }) {
   const budgetTotal = monthBudgetTotal(state);
   const usage = budgetUsage(state, month);
   const daily = dailyMoney(state);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const focusDay = daily.series.find((day) => day.date === selectedDay) ?? daily.series[daily.series.length - 1];
+  const peakDaily = Math.max(1, ...daily.series.map((day) => day.spend));
   const overAlerts = usage.filter((u) => u.ratio >= (u.budget.alertAt ?? 80) / 100);
 
   const monthTxns = state.txns
@@ -97,91 +100,62 @@ export function Home({ nav }: { nav: Nav }) {
               </View>
             </View>
           ) : (
-            <Pressable onPress={() => nav.go('budgets')} style={{ marginTop: spacing.sm }}>
-              <Text size={12} color={colors.primary} weight="medium" align={layout.textAlign}>
-                {t('noBudget')} · {t('addBudget')}
-              </Text>
-            </Pressable>
+            <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
+              <Text size={12} color={colors.muted} align={layout.textAlign}>{t('noBudget')}</Text>
+              <Button label={t('addBudget')} icon="plus" variant="soft" onPress={() => nav.go('budgets')} />
+            </View>
           )}
         </Card>
       </View>
 
       <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.md }}>
-        <Card style={{ gap: spacing.md }}>
+        <Card style={styles.dailyCard}>
           <View style={[styles.dailyHeader, { flexDirection: layout.row }]}>
-            <Text weight="semibold" size={14}>
-              {t('todayTitle')}
-            </Text>
-            <Text size={11} color={colors.faint}>
-              {shortDate(daily.today)}
-            </Text>
-          </View>
-          <View style={{ flexDirection: layout.row, gap: spacing.md }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text size={11} color={colors.muted} align={layout.textAlign}>
-                {t('todaySpend')}
-              </Text>
-              <CountUp
-                value={daily.spend}
-                format={(value) => money(value)}
-                textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 19, color: colors.ink, textAlign: layout.textAlign }}
-              />
+            <View style={[styles.dailyKicker, { flexDirection: layout.row }]}>
+              <MaterialCommunityIcons name="chart-timeline-variant" size={16} color={colors.primary} />
+              <Text size={12} weight="semibold" color={colors.primary}>{t('dailySeven')}</Text>
             </View>
-            <View style={styles.dailyDivider} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text size={11} color={colors.muted} align={layout.textAlign}>
-                {t('todayWithdrawals')}
-              </Text>
-              <CountUp
-                value={daily.withdrawals}
-                format={(value) => money(value)}
-                textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 19, color: colors.inkSoft, textAlign: layout.textAlign }}
-              />
-            </View>
+            <Text size={11} color={colors.muted}>{shortDate(focusDay.date)}</Text>
           </View>
-          <View style={{ gap: 6 }}>
-            <View style={[styles.dailyBars, { flexDirection: layout.row }]}>
-              {daily.series.map((day) => {
-                const max = Math.max(...daily.series.map((entry) => entry.spend), 1);
-                const height = day.spend > 0 ? Math.max(5, Math.round((day.spend / max) * 30)) : 0;
-                return (
-                  <View
-                    key={day.date}
-                    style={[
-                      styles.dailyTrack,
-                      day.today && { borderColor: colors.primary, backgroundColor: colors.primaryFaint },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.dailyBar,
-                        {
-                          height,
-                          backgroundColor: day.today ? colors.primary : day.spend > 0 ? colors.primarySoft : 'transparent',
-                        },
-                      ]}
-                    />
+          <View style={{ gap: 2 }}>
+            <Text size={12} color={colors.muted} align={layout.textAlign}>
+              {focusDay.today ? t('todaySpend') : t('dailySelectedSpend', { day: dayLabel(focusDay.date, lang) })}
+            </Text>
+            <CountUp value={focusDay.spend} format={(value) => money(value)}
+              textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 30, color: colors.ink, textAlign: layout.textAlign }} />
+          </View>
+          <View style={[styles.dailyBars, { flexDirection: layout.row }]}>
+            {daily.series.map((day) => {
+              const focused = focusDay.date === day.date;
+              const barColor = day.today || focused ? colors.primary : colors.inkSoft;
+              return (
+                <Pressable key={day.date} accessibilityRole="button" accessibilityState={{ selected: focused }}
+                  accessibilityLabel={`${dayLabel(day.date, lang)}: ${money(day.spend)}`} onPress={() => setSelectedDay(day.date)}
+                  style={styles.dailySlot}>
+                  <View style={styles.dailyPlot}>
+                    <View style={styles.dailyBaseline} />
+                    {day.spend > 0 ? (
+                      <View style={[styles.dailyBar, { height: Math.max(4, Math.round(50 * day.spend / peakDaily)), backgroundColor: barColor }]} />
+                    ) : (
+                      <View style={[styles.dailyDot, { backgroundColor: day.today || focused ? colors.primary : colors.muted }]} />
+                    )}
                   </View>
-                );
-              })}
-            </View>
-            <View style={[styles.dailyLabels, { flexDirection: layout.row }]}>
-              {daily.series.map((day) => (
-                <View key={day.date} style={styles.dailyLabelSlot}>
-                  <Text size={9} weight={day.today ? 'bold' : 'regular'} color={day.today ? colors.primary : colors.faint}>
+                  <Text align="center" size={9} weight={focused ? 'bold' : 'medium'} color={day.today || focused ? colors.primary : colors.muted}>
                     {day.today ? t('todayTitle') : day.date.slice(8)}
                   </Text>
-                </View>
-              ))}
-            </View>
+                </Pressable>
+              );
+            })}
           </View>
           <View style={[styles.dailyFoot, { flexDirection: layout.row }]}>
-            <Text size={11} color={colors.muted}>
-              {t('dailyAverage', { days: daily.daysElapsed })}
-            </Text>
-            <Text size={11} weight="semibold" color={colors.inkSoft}>
-              {money(daily.perDay)}
-            </Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text size={11} color={colors.muted} align={layout.textAlign}>{t('todayWithdrawals')}</Text>
+              <Text size={12} weight="medium" color={colors.inkSoft} align={layout.textAlign}>{money(daily.withdrawals)}</Text>
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text size={11} color={colors.muted} align={layout.textAlign}>{t('dailyAverage', { days: daily.daysElapsed })}</Text>
+              <Text size={12} weight="medium" color={colors.inkSoft} align={layout.textAlign}>{money(daily.perDay)}</Text>
+            </View>
           </View>
         </Card>
       </View>
@@ -326,23 +300,15 @@ const styles = themedStyles(() => StyleSheet.create({
     gap: 1,
   },
   dailyHeader: { alignItems: 'center', justifyContent: 'space-between' },
-  dailyDivider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  dailyBars: { alignItems: 'flex-end', gap: 5 },
-  dailyTrack: {
-    flex: 1,
-    height: 38,
-    borderRadius: 6,
-    backgroundColor: colors.cardMuted,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    justifyContent: 'flex-end',
-    padding: 3,
-    overflow: 'hidden',
-  },
-  dailyBar: { width: '100%', borderRadius: 4, minHeight: 3 },
-  dailyLabels: { gap: 5 },
-  dailyLabelSlot: { flex: 1, alignItems: 'center' },
-  dailyFoot: { alignItems: 'center', justifyContent: 'space-between' },
+  dailyCard: { gap: spacing.md },
+  dailyKicker: { alignItems: 'center', gap: 6 },
+  dailyBars: { gap: 2 },
+  dailySlot: { flex: 1, minWidth: 0, alignItems: 'stretch', gap: 5 },
+  dailyPlot: { height: 54, justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 2 },
+  dailyBaseline: { position: 'absolute', height: StyleSheet.hairlineWidth, left: 0, right: 0, bottom: 3, backgroundColor: colors.borderStrong },
+  dailyBar: { width: '52%', maxWidth: 24, borderTopLeftRadius: 5, borderTopRightRadius: 5, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
+  dailyDot: { width: 5, height: 5, borderRadius: 3 },
+  dailyFoot: { gap: spacing.md, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   txnRow: { alignItems: 'center', gap: spacing.md, padding: spacing.md },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: spacing.md },
 }));

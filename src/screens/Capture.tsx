@@ -31,8 +31,9 @@ export function Capture({ nav }: { nav: Nav }) {
   useEffect(() => {
     refresh();
     const subscription = AppState.addEventListener('change', (next) => { if (next === 'active') refresh(); });
-    return () => subscription.remove();
-  }, [refresh]);
+    const timer = setInterval(() => { if (Platform.OS === 'android' && AppState.currentState === 'active') syncCaptures(); }, 3000);
+    return () => { subscription.remove(); clearInterval(timer); };
+  }, [refresh, syncCaptures]);
 
   const requestSms = async () => {
     if (!smsAvailable) return;

@@ -284,6 +284,8 @@ export const ar: Dict = {
   'country.DE': 'ألمانيا',
   // daily money
   todayTitle: 'اليوم',
+  dailySeven: 'آخر ٧ أيام',
+  dailySelectedSpend: 'الصرف · {day}',
   todaySpend: 'صرف اليوم',
   todayWithdrawals: 'سحب من البنك',
   dailyAverage: 'المتوسط اليومي الشهر ده · {days} يوم',

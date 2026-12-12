@@ -298,6 +298,8 @@ export const en = {
   'country.DE': 'Germany',
   // daily money
   todayTitle: 'Today',
+  dailySeven: 'Last 7 days',
+  dailySelectedSpend: 'Spending · {day}',
   todaySpend: 'Spent today',
   todayWithdrawals: 'Withdrawn today',
   dailyAverage: 'Daily average this month · {days} days',

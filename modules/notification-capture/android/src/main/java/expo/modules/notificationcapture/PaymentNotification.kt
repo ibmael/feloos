@@ -21,7 +21,7 @@ internal object PaymentNotification {
 
   private val expense = Regex("\\b(purchase(?:d)?|paid|debited|charged|spent|sent|transfer(?:red)? out)\\b|تم (?:الخصم|خصم|شراء|دفع|إرسال)|(?:^|\\s)(?:شراء|خصم|دفع)(?=\\s)", RegexOption.IGNORE_CASE)
   private val income = Regex("\\b(credited|deposited|received|refunded|transfer(?:red)? in)\\b|(?:تم (?:إضافة|استلام|إيداع)|أضيف|وارد|استلمت|استرداد)", RegexOption.IGNORE_CASE)
-  private val transfer = Regex("\\btransfer(?:red)?\\s+(?:successfully|sent|to)\\b|تم (?:التحويل|تحويل)", RegexOption.IGNORE_CASE)
+  private val transfer = Regex("\\btransfer(?:red)?\\s+(?:successfully|sent|to)\\b|تم (?:التحويل|تحويل)[^\\r\\n]{0,110} (?:إلى|الى|لصالح)(?:\\s|$)", RegexOption.IGNORE_CASE)
   private val exclude = Regex("\\b(otp|pin|password|verification|passcode|code|failed|declined|pending|scheduled|cancel(?:led|ed)|unsuccessful|requested|request|offer|promo|discount|cashback|statement|due|reminder|withdrawal|atm)\\b|one[\\s-]*time|كود|رمز|كلمة المرور|فشل|مرفوض|رفض|قيد|معلق|معلّق|طلب|لم يتم|غير ناجح|إلغاء|الغاء|تم الإلغاء|عرض|تذكير|كشف حساب|مستحق|سحب نقد", RegexOption.IGNORE_CASE)
   private val balance = Regex("(?:\\b(?:available|remaining|current)\\s+)?\\b(?:balance|available limit)\\b|الرصيد|رصيد|المتاح", RegexOption.IGNORE_CASE)
   private val currency = "EGP|SAR|AED|EUR|€|euro|جنيه(?:ا|اً)?|ج\\.\\s?م\\.?|ريال|ر\\.\\s?س\\.?|درهم|د\\.\\s?إ\\.?|يورو"
