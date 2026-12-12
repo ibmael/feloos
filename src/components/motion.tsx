@@ -16,6 +16,8 @@ import Animated, {
  * motion.
  */
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 const FAST: WithTimingConfig = { duration: 200, easing: Easing.out(Easing.cubic) };
 
 let reduceMotion = false;
@@ -85,7 +87,7 @@ export function PressScale({
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
@@ -97,9 +99,10 @@ export function PressScale({
         if (!motionAllowed()) return;
         scale.value = withSpring(1, { damping: 26, stiffness: 420, mass: 0.5 });
       }}
+      style={[style, animated]}
     >
-      <Animated.View style={[animated, style]}>{children}</Animated.View>
-    </Pressable>
+      {children}
+    </AnimatedPressable>
   );
 }
 
