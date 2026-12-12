@@ -29,7 +29,30 @@ const NOT_TOTAL =
   /(sub\s*-?\s*total|subtotal|before\s*tax|tax|vat|gst|change|tendered|tip|discount|service|saving|ضريبة|خدمة|الباقي|المتبقي|الخصم|توفير|قبل\s*الضريبة|ض\.ر)/i;
 
 const MERCHANT_NOISE =
-  /(receipt|invoice|tax|vat|tel|phone|date|time|cashier|branch|order|table|فاتورة|إيصال|ايصال|ضريبية|هاتف|تليفون|تاريخ|وقت|فرع|كاشير|رقم|ب\.ت)/i;
+  /(receipt|invoice|tax|vat|tel|phone|date|time|cashier|branch|order|table|version|copy|customer|terminal|merchant\s*id|auth|approval|total|amount|change|vat\s*no|فاتورة|إيصال|ايصال|ضريبية|هاتف|تليفون|تاريخ|وقت|فرع|كاشير|رقم|ب\.ت|الإجمالي|الاجمالي|إجمالي|اجمالي|المجموع|المطلوب|المستحق|ضريبة|خدمة|الباقي|الخصم)/i;
+
+/**
+ * A merchant name is a short run of real words. OCR noise looks like "VERSION)"
+ * or "ا حتب إلا جمالي": one real word with punctuation, or a pile of single
+ * letters. Filling a field with that is worse than leaving it empty, because it
+ * can be saved without anyone noticing.
+ */
+function looksLikeMerchantName(line: string): boolean {
+  const text = line.trim();
+  if (text.length < 3 || text.length > 40) return false;
+  if (MERCHANT_NOISE.test(text)) return false;
+  if (/[\d٠-٩]/.test(text)) return false; // names do not carry numbers
+  const letters = text.replace(/[^\p{L}]/gu, '');
+  if (letters.length < 4) return false;
+  if (letters.length / text.length < 0.6) return false; // symbols and punctuation
+  const words = text.split(/\s+/).filter(Boolean);
+  const lengths = words.map((word) => word.replace(/[^\p{L}]/gu, '').length);
+  if (lengths.some((length) => length === 1)) return false; // "ا حتب إلا جمالي"
+  if (!lengths.some((length) => length >= 3)) return false;
+  const short = lengths.filter((length) => length <= 2).length;
+  if (words.length >= 3 && short / words.length > 0.5) return false;
+  return true;
+}
 
 const CURRENCY_HINTS: { pattern: RegExp; code: CurrencyCode }[] = [
   { pattern: /\bEGP\b|جنيه|ج\.م/i, code: 'EGP' },
@@ -90,15 +113,9 @@ function pickTotal(lines: string[]): { total: number | null; reason?: ReceiptDra
 }
 
 function pickMerchant(lines: string[]): string | null {
-  for (const line of lines.slice(0, 6)) {
-    const text = line.trim();
-    if (text.length < 2 || text.length > 48) continue;
-    if (MERCHANT_NOISE.test(text)) continue;
-    const letters = text.replace(/[^\p{L}]/gu, '');
-    if (letters.length < 3) continue;
-    const digits = text.replace(/[^\d]/g, '');
-    if (digits.length > text.length / 2) continue;
-    return text.replace(/\s{2,}/g, ' ');
+  for (const line of lines.slice(0, 5)) {
+    if (!looksLikeMerchantName(line)) continue;
+    return line.trim().replace(/\s{2,}/g, ' ');
   }
   return null;
 }
