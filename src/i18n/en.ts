@@ -364,6 +364,7 @@ export const en = {
   receiptOnDevice: 'The photo never leaves the phone.',
   receiptPermission: 'Camera or photo access was not allowed.',
   receiptAmount: 'Total',
+  receiptSuggested: 'Possible total: {value} (tap to use)',
   receiptAmountPlaceholder: 'Type the total',
   receiptMerchant: 'Place',
   receiptMerchantPlaceholder: 'Shop or restaurant',

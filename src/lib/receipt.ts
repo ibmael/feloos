@@ -10,6 +10,7 @@ import type { CurrencyCode } from './money';
 
 export interface ReceiptDraft {
   total: number | null;
+  suggestedTotal?: number;
   /** Why there is no total, so the screen can say something honest. */
   totalReason?: 'empty' | 'no-total-line' | 'ambiguous-total';
   merchant: string | null;
@@ -22,7 +23,7 @@ export interface ReceiptDraft {
 }
 
 const TOTAL_WORDS =
-  /(grand\s*total|total\s*(due|amount|to\s*pay)?|amount\s*due|balance\s*due|net\s*total|to\s*pay|الإجمالي|الاجمالي|إجمالي|اجمالي|الإجمالى|المجموع|المطلوب|المستحق)/i;
+  /(grand\s*total|total\s*(due|amount|to\s*pay)?|amount\s*due|balance\s*due|net\s*total|to\s*pay|الإجمالي|الاجمالي|إجمالي|اجمالي|الإجمالى|المجموع|المطلوب|المستحق|المبلغ\s*(?:المطلوب|الإجمالي|الاجمالي))/i;
 
 /** Lines that look like a total but are not the final one. */
 const NOT_TOTAL =
@@ -55,7 +56,7 @@ function looksLikeMerchantName(line: string): boolean {
 }
 
 const CURRENCY_HINTS: { pattern: RegExp; code: CurrencyCode }[] = [
-  { pattern: /\bEGP\b|جنيه|ج\.م/i, code: 'EGP' },
+  { pattern: /\bEGP\b|\bL\s*\.?\s*E\b\.?|جنيه|ج\.\s*م/i, code: 'EGP' },
   { pattern: /\bSAR\b|ر\.س|ريال/i, code: 'SAR' },
   { pattern: /\bAED\b|د\.إ|درهم/i, code: 'AED' },
   { pattern: /\bEUR\b|€|euro/i, code: 'EUR' },
@@ -98,12 +99,62 @@ function decimal(raw: string): number | null {
 
 export function readReceiptAmount(raw: string) { return decimal(raw); }
 
+const CURRENCY_MARKER = String.raw`(?:EGP|L\s*\.?\s*E\.?|ج\.\s*م|جنيه|SAR|AED|EUR|€|ريال|درهم|يورو)`;
+const LABELLED_MONEY = new RegExp(String.raw`[^\p{L}\p{N}-]*((?:\d{1,3}(?:,\d{3})+|\d+)(?:[.,]\d{1,2})?)\s*${CURRENCY_MARKER}(?![\p{L}\p{N}])`, 'iu');
+const TABLE_HEADER = /(?:product|item|qty|price)\b.*\btotal\b|(?:الكمية|السعر).*(?:الإجمالي|الاجمالي)/i;
+
+export function explicitReceiptTotals(lines: string[]): number[] {
+  const values = new Set<number>();
+  for (const line of lines) {
+    if (TABLE_HEADER.test(line) || NOT_TOTAL.test(line)) continue;
+    const marker = TOTAL_WORDS.exec(line);
+    if (!marker) continue;
+    const tail = normalizeDigits(line.slice(marker.index + marker[0].length)).replace(/٫/g, '.').replace(/٬/g, ',');
+    const match = tail.match(new RegExp('^' + LABELLED_MONEY.source, LABELLED_MONEY.flags));
+    const value = match ? decimal(match[1]) : null;
+    if (value !== null) values.add(value);
+  }
+  return [...values];
+}
+
+function estimateFromItems(lines: string[]): number | undefined {
+  const start = lines.findIndex((line) => TABLE_HEADER.test(line));
+  const end = lines.findIndex((line, index) => index > start && /^(?:discount|service|vat|tax|total|الخصم|الخدمة|الضريبة)/i.test(line));
+  if (start < 0 || end - start < 4) return undefined;
+  let sum = 0;
+  for (const raw of lines.slice(start + 1, end)) {
+    if (/^[\s|_=-]+$/.test(raw)) continue;
+    const row = normalizeDigits(raw).replace(/٫/g, '.').match(/(?:^|\s)(\d+(?:\.\d+)?)\s+(\d+(?:\.\d{1,2})?)\s+(\d+\.\d{2})[| .]*$/);
+    if (!row) return undefined; // don't sum a partial set of rows
+    const [, qty, price, total] = row;
+    if (Number(qty) <= 0 || Number(total) <= 0 || Math.abs(Number(qty) * Number(price) - Number(total)) >= 0.011) return undefined;
+    sum += Number(total);
+  }
+  for (const raw of lines.slice(end)) {
+    const line = normalizeDigits(raw).replace(/٫/g, '.');
+    const adjustment = line.match(/^(service|discount|vat|tax|الخدمة|الخصم|الضريبة)\s*(?:(\d+(?:\.\d+)?)\s*%)?\s*[:：]?\s*(\d+(?:\.\d{1,2})?)?\s*$/i);
+    if (!adjustment) {
+      if (/^(?:service|discount|vat|tax|الخدمة|الخصم|الضريبة)\b/i.test(line)) return undefined;
+      continue;
+    }
+    const [, label, percent, amount] = adjustment;
+    // An unpriced tax row is not enough evidence to include or exclude tax.
+    if (amount === undefined && percent && Number(percent) !== 0) return undefined;
+    const value = Number(amount ?? 0);
+    sum += /discount|الخصم/i.test(label) ? -value : value;
+  }
+  return sum > 0 && sum <= 1_000_000 ? Math.round(sum * 100) / 100 : undefined;
+}
+
 function pickTotal(lines: string[]): { total: number | null; reason?: ReceiptDraft['totalReason'] } {
+  const exact = explicitReceiptTotals(lines);
+  if (exact.length === 1) return { total: exact[0] };
+  if (exact.length > 1) return { total: null, reason: 'ambiguous-total' };
   const candidates = new Set<number>();
   let ambiguous = false;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    if (!TOTAL_WORDS.test(line) || NOT_TOTAL.test(line)) continue;
+    if (!TOTAL_WORDS.test(line) || NOT_TOTAL.test(line) || TABLE_HEADER.test(line)) continue;
     const marker = TOTAL_WORDS.exec(line);
     const values = amountsOn(line.slice((marker?.index ?? 0) + (marker?.[0].length ?? 0)));
     if (values.length) {
@@ -126,11 +177,15 @@ function pickTotal(lines: string[]): { total: number | null; reason?: ReceiptDra
   return { total: null, reason: 'no-total-line' };
 }
 
-function pickMerchant(lines: string[], hasTotal: boolean): string | null {
+function pickMerchant(lines: string[]): string | null {
   for (const line of lines.slice(0, 5)) {
-    if (!looksLikeMerchantName(line) || !/^[\p{L}][\p{L}\p{M} .&'’–-]+[\p{L}\p{M}]$/u.test(line)) continue;
-    if (!hasTotal && !detectCategory(line)) continue;
-    return line.trim().replace(/\s{2,}/g, ' ');
+    const name = line.replace(/^(?:merchant|store|shop|المحل|المتجر)\s*[:：]\s*/i, '');
+    if (!looksLikeMerchantName(name) || !/^[\p{L}][\p{L}\p{M} .&'’–-]+[\p{L}\p{M}]$/u.test(name)) continue;
+    const recognized = detectCategory(name);
+    const labeled = /^(?:merchant|store|shop|المحل|المتجر)\s*[:：]/i.test(line);
+    if (!recognized && !labeled) continue;
+    if (/[a-z]/i.test(name) && /[\u0600-\u06ff]/.test(name)) continue;
+    return name.trim().replace(/\s{2,}/g, ' ');
   }
   return null;
 }
@@ -149,23 +204,17 @@ function isoFrom(year: number, month: number, day: number): string | null {
 
 function pickDate(text: string): string | null {
   const clean = normalizeDigits(text);
-  const iso = clean.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
-  if (iso) {
-    const found = isoFrom(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-    if (found) return found;
+  const candidates = new Set<string>();
+  for (const m of clean.matchAll(/(?<![\d/])(?:(20\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})|(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(20\d{2}|\d{2}))(?!\d)/g)) {
+    if (m[1]) { const value = isoFrom(+m[1], +m[2], +m[3]); if (value) candidates.add(value); }
+    else {
+      const first = +m[4], second = +m[5];
+      if (first <= 12 && second <= 12 && first !== second) continue;
+      const value = second > 12 ? isoFrom(+m[6], first, second) : isoFrom(+m[6], second, first);
+      if (value) candidates.add(value);
+    }
   }
-  const short = clean.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b/);
-  if (short) {
-    const first = Number(short[1]);
-    const second = Number(short[2]);
-    const year = Number(short[3]);
-    // Day-first is the habit on Egyptian and Gulf receipts; swap only when the
-    // numbers force it (e.g. 12/25/2026).
-    const dayFirst = first > 12 ? true : second > 12 ? false : true;
-    const found = dayFirst ? isoFrom(year, second, first) : isoFrom(year, first, second);
-    if (found) return found;
-  }
-  return null;
+  return candidates.size === 1 ? [...candidates][0] : null;
 }
 
 export function parseReceiptText(raw: string): ReceiptDraft {
@@ -180,7 +229,7 @@ export function parseReceiptText(raw: string): ReceiptDraft {
   }
 
   const { total, reason } = pickTotal(lines);
-  const merchant = pickMerchant(lines, total !== null);
+  const merchant = pickMerchant(lines);
   const date = pickDate(text);
   const currency = CURRENCY_HINTS.find((hint) => hint.pattern.test(text))?.code ?? null;
   const detected = merchant ? detectCategory(merchant) : null;
@@ -189,6 +238,7 @@ export function parseReceiptText(raw: string): ReceiptDraft {
 
   return {
     total,
+    suggestedTotal: total === null ? estimateFromItems(lines) : undefined,
     totalReason: total === null ? reason ?? 'no-total-line' : undefined,
     merchant,
     date,
