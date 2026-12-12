@@ -199,6 +199,9 @@ export function Settings({ nav }: { nav: Nav }) {
           {t('appName')} · {t('version')} 1.0.0
         </Text>
         <Text size={11} color={colors.faint} align="center">
+          {t('appCredit')}
+        </Text>
+        <Text size={11} color={colors.faint} align="center">
           {t('appTag')}
         </Text>
       </View>

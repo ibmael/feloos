@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import * as SplashScreen from 'expo-splash-screen';
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -37,12 +38,30 @@ import type { Nav, Route } from './src/nav';
 
 const TAB_ROUTES: TabId[] = ['home', 'reports', 'budgets', 'settings'];
 
+/** How long the launch screen stays up, long enough to read the credit line. */
+const SPLASH_MIN_MS = 1600;
+
+try {
+  if (Platform.OS !== 'web') SplashScreen.preventAutoHideAsync().catch(() => undefined);
+} catch {
+  // no splash controller on this platform
+}
+
 function Splash() {
   return (
     <View style={styles.splash}>
       <View style={styles.logo}>
-        <MaterialCommunityIcons name="wallet" size={30} color={colors.white} />
+        <MaterialCommunityIcons name="wallet" size={34} color={colors.white} />
       </View>
+      <Text weight="bold" size={30} style={{ letterSpacing: -0.5, marginTop: spacing.lg }}>
+        Feloos
+      </Text>
+      <Text size={13} color={colors.muted}>
+        فلوس · Speak. Track. Save.
+      </Text>
+      <Text size={12} color={colors.faint} style={styles.credit}>
+        Made by Ibrahim Mahmoud Elghandour
+      </Text>
     </View>
   );
 }
@@ -130,6 +149,7 @@ function Root() {
 }
 
 export default function App() {
+  const [minElapsed, setMinElapsed] = useState(false);
   const [fontsLoaded] = useFonts({
     Cairo_400Regular,
     Cairo_500Medium,
@@ -141,7 +161,18 @@ export default function App() {
     Inter_700Bold,
   });
 
-  if (!fontsLoaded) {
+  useEffect(() => {
+    const timer = setTimeout(() => setMinElapsed(true), SPLASH_MIN_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (fontsLoaded && Platform.OS !== 'web') {
+      SplashScreen.hideAsync().catch(() => undefined);
+    }
+  }, [fontsLoaded]);
+
+  if (!fontsLoaded || !minElapsed) {
     return (
       <View style={styles.splash}>
         <StatusBar style="dark" />
@@ -169,10 +200,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.md,
   },
+  credit: { position: 'absolute', bottom: 56 },
   logo: {
-    width: 62,
-    height: 62,
-    borderRadius: 20,
+    width: 76,
+    height: 76,
+    borderRadius: 24,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
