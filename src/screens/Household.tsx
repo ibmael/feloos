@@ -37,6 +37,7 @@ export function Household({ nav }: { nav: Nav }) {
   return (
     <Screen>
       <Header title={t('householdTitle')} subtitle={t('householdSub')} onBack={nav.back} large />
+      <Button label={t('suppliesTitle')} icon="basket-outline" variant="soft" onPress={() => nav.go('supplies')} style={{ marginBottom: spacing.md }} />
 
       <Card style={{ gap: spacing.md }}>
         <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>

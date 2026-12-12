@@ -51,7 +51,7 @@ export function Settings({ nav }: { nav: Nav }) {
   );
 
   const exportJson = JSON.stringify(
-    { exportedAt: new Date().toISOString(), settings, accounts: state.accounts, txns: state.txns, budgets: state.budgets, goals: state.goals, household: state.household },
+    { exportedAt: new Date().toISOString(), settings, accounts: state.accounts, txns: state.txns, budgets: state.budgets, goals: state.goals, household: state.household, supplyItems: state.supplyItems, supplyEvents: state.supplyEvents },
     null,
     2
   );
