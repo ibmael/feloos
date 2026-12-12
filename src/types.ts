@@ -75,6 +75,9 @@ export interface Settings {
   currency: CurrencyCode;
   name: string;
   budgetAlerts: boolean;
+  budgetPush?: boolean;
+  dailyReminder?: string;
+  appLock?: boolean;
   alertAt: number;
   onboarded: boolean;
   /** Data URI of the chosen profile photo, stored on the device only. */
@@ -126,12 +129,18 @@ export interface SupplyEvent {
   txnId?: string;
 }
 
+export interface RecurringRule {
+  id:string; title:string; amount:number; currency:CurrencyCode; kind:'expense'|'income'; category:CategoryId; accountId:string;
+  anchor:string; frequency:import('./lib/recurring').Frequency; nextIndex:number; reminder:boolean;
+}
+
 export interface AppState {
   version: 1;
   settings: Settings;
   accounts: Account[];
   txns: Txn[];
   budgets: Budget[];
+  recurring: RecurringRule[];
   goals: Goal[];
   household: Household;
   supplyItems: SupplyItem[];
