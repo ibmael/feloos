@@ -4,10 +4,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import { Button, Card, Field, Text, useLayout } from '../components/ui';
+import { Button, Card, Chip, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { ocrAvailable, readReceiptText, type OcrAttempt, type OcrFailure } from '../lib/ocr';
-import { normalizeDigits, parseReceiptText, readReceiptAmount, type ReceiptDraft } from '../lib/receipt';
+import { explicitReceiptTotals, normalizeDigits, parseReceiptText, readReceiptAmount, type ReceiptDraft } from '../lib/receipt';
 import { SPEND_CATEGORIES, categoryColor, categoryIcon, categoryTint, type CategoryId } from '../lib/categories';
 import { CURRENCIES } from '../lib/money';
 import { fromISO, isoDate } from '../lib/dates';
@@ -69,19 +69,19 @@ export function Receipt({ nav }: { nav: Nav }) {
       return;
     }
     setFailure(null);
-    // Take the first read that produced a total; otherwise the one that read the
-    // most Arabic, since that is the engine that can actually read the receipt.
-    const parsed = outcome.attempts
-      .map((attempt) => ({ attempt, draft: parseReceiptText(attempt.text) }))
-      .sort((a, b) => {
-        const aHas = a.draft.total !== null ? 1 : 0;
-        const bHas = b.draft.total !== null ? 1 : 0;
-        if (aHas !== bHas) return bHas - aHas;
-        const arabic = (text: string) => (text.match(/[\u0600-\u06FF]/g) ?? []).length;
-        return arabic(b.attempt.text) - arabic(a.attempt.text) || b.draft.lines.length - a.draft.lines.length;
-      });
-    setRawOpen(parsed[0].draft.total === null);
-    applyDraft(parsed[0].draft, parsed[0].attempt.engine);
+    const parsed = outcome.attempts.map((attempt) => ({ attempt, draft: parseReceiptText(attempt.text) }));
+    const primary = parsed.find((entry) => !entry.attempt.band && entry.attempt.engine === 'tesseract') ?? parsed[0];
+    const explicit = new Set(parsed.flatMap((entry) => explicitReceiptTotals(entry.draft.lines)));
+    const whole = parsed.find((entry) => !entry.attempt.band && entry.draft.total !== null);
+    const total = explicit.size === 1 ? [...explicit][0] : explicit.size > 1 ? null : whole?.draft.total ?? null;
+    const winner = total === null ? primary : parsed.find((entry) => explicitReceiptTotals(entry.draft.lines).includes(total)) ?? whole ?? primary;
+    const suggested = [...new Set(parsed.flatMap(({ draft }) => draft.suggestedTotal !== undefined ? [draft.suggestedTotal] : []))];
+    const next = { ...primary.draft, total, suggestedTotal: total === null && suggested.length === 1 ? suggested[0] : undefined,
+      // A money-only crop must not supply merchant or date.
+      currency: winner.draft.currency ?? primary.draft.currency,
+      lines: [...new Set([...primary.draft.lines, ...(winner === primary ? [] : winner.draft.lines)])] };
+    setRawOpen(total === null);
+    applyDraft(next, winner.attempt.engine);
   };
 
   const openCamera = async () => {
@@ -330,6 +330,9 @@ export function Receipt({ nav }: { nav: Nav }) {
               placeholderSize={16}
               style={{ fontSize: 23, minHeight: 58 }}
             />
+            {draft?.suggestedTotal !== undefined && !amount ? (
+              <Chip label={t('receiptSuggested', {value: draft.suggestedTotal})} icon="calculator-variant-outline" onPress={() => setAmount(draft.suggestedTotal!.toFixed(2))} />
+            ) : null}
             <Text size={11} color={colors.faint} align={layout.textAlign}>
               {account ? `${CURRENCIES[account.currency].code} · ${account.name}` : ''}
               {engine ? ` · ${t(engine === 'tesseract' ? 'receiptEngineTesseract' : 'receiptEngineMlkit')}` : ''}

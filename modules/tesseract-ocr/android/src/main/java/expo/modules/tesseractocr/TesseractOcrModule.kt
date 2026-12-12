@@ -19,7 +19,7 @@ class TesseractOcrModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("TesseractOcr")
 
-    AsyncFunction("recognize") { uri: String, lang: String, column: Boolean ->
+    AsyncFunction("recognize") { uri: String, lang: String, mode: String ->
       if (!ocrSlot.tryAcquire()) throw IllegalStateException("A receipt scan is already running")
       var temporary: File? = null
       var bitmap: Bitmap? = null
@@ -65,7 +65,19 @@ class TesseractOcrModule : Module() {
           else -> uri
         }
         bitmap = decodeUpright(path)
-        if (column) {
+        if (mode == "band") {
+          val original = bitmap
+          val left = (original.width * 0.10).toInt()
+          val top = (original.height * 0.52).toInt()
+          val width = (original.width * 0.80).toInt()
+          val height = (original.height * 0.32).toInt()
+          if (width > 1 && height > 1) {
+            val scale = (1700f / width).coerceIn(1f, 1.6f)
+            bitmap = Bitmap.createBitmap(original, left, top, width, height, Matrix().apply { setScale(scale, scale) }, true)
+            if (bitmap !== original) original.recycle()
+          }
+        }
+        if (mode != "auto") {
           if (!bitmap.isMutable) {
             val original = bitmap
             bitmap = original.copy(Bitmap.Config.ARGB_8888, true) ?: throw IllegalStateException("Could not prepare the image")
@@ -76,7 +88,11 @@ class TesseractOcrModule : Module() {
         val engine = TessBaseAPI()
         api = engine
         if (!engine.init(root.absolutePath, lang)) throw IllegalStateException("Tesseract could not start with $lang")
-        engine.setPageSegMode(if (column) TessBaseAPI.PageSegMode.PSM_SINGLE_COLUMN else TessBaseAPI.PageSegMode.PSM_AUTO)
+        engine.setPageSegMode(when (mode) {
+          "band" -> TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK
+          "column" -> TessBaseAPI.PageSegMode.PSM_SINGLE_COLUMN
+          else -> TessBaseAPI.PageSegMode.PSM_AUTO
+        })
         engine.setImage(bitmap)
         engine.utF8Text ?: ""
       } finally {
