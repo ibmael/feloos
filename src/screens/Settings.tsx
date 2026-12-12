@@ -165,6 +165,8 @@ export function Settings({ nav }: { nav: Nav }) {
         <SettingsRow icon="target" label={t('goalsTitle')} onPress={() => nav.go('goals')} />
         <View style={styles.divider} />
         <SettingsRow icon="wallet" label={t('budgetsTitle')} onPress={() => nav.go('budgets')} />
+        <SettingsRow icon="calendar-clock" label={t('rulesTitle')} onPress={() => nav.go('recurring')} />
+        <SettingsRow icon="magnify" label={t('ledgerTitle')} onPress={() => nav.go('transactions')} />
       </Card>
 
       <Text size={12} weight="semibold" color={colors.faint} align={layout.textAlign} style={styles.sectionLabel}>
