@@ -69,9 +69,12 @@ export function AddTransaction({ nav }: { nav: Nav }) {
         </Text>
         <Pressable
           onPress={disabled ? undefined : save}
-          style={[styles.saveBtn, disabled && { opacity: 0.4 }]}
+          style={[
+            styles.saveBtn,
+            disabled && { backgroundColor: colors.cardMuted, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong },
+          ]}
         >
-          <Text weight="semibold" size={14} color={colors.white}>
+          <Text weight="semibold" size={14} color={disabled ? colors.faint : colors.white}>
             {t('save')}
           </Text>
         </Pressable>
