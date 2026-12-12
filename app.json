@@ -8,8 +8,8 @@
     "scheme": "feloos",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
+      "image": "./assets/splash.png",
+      "resizeMode": "cover",
       "backgroundColor": "#F5F7F9"
     },
     "ios": {
@@ -21,10 +21,8 @@
       "package": "com.ibrahim.feloos",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#F5F7F9",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#0E7490",
+        "foregroundImage": "./assets/icon.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -68,7 +66,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Feloos uses the camera to photograph a receipt and read its total on the phone."
+          "cameraPermission": "Feloos uses the camera to photograph a receipt and read its total on the phone.",
+          "barcodeScannerEnabled": false
         }
       ],
       [
@@ -77,7 +76,8 @@
           "microphonePermission": "Feloos uses the microphone so you can say an expense out loud instead of typing it.",
           "speechRecognitionPermission": "Feloos uses speech recognition to turn what you say into a transaction on this phone."
         }
-      ]
+      ],
+      "expo-splash-screen"
     ],
     "extra": {
       "eas": {

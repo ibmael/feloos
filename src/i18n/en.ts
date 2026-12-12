@@ -1,6 +1,7 @@
 export const en = {
   appName: 'Feloos',
   appTag: 'Speak. Track. Save.',
+  appCredit: 'Made by Ibrahim Mahmoud Elghandour',
 
   // shared
   save: 'Save',

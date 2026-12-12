@@ -2,6 +2,7 @@ import type { Dict } from './en';
 
 export const ar: Dict = {
   appName: 'فلوس',
+  appCredit: 'صنع بواسطة إبراهيم محمود الغندور',
   appTag: 'اتكلم. سجّل. وفّر.',
 
   save: 'حفظ',

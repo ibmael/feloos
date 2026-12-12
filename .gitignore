@@ -3,5 +3,5 @@ dist/
 .expo/
 *.log
 avatar_b64.txt
-android/
-ios/
+/android/
+/ios/
