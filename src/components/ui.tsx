@@ -69,7 +69,7 @@ export function Screen({
   footer?: React.ReactNode;
 }) {
   const body = (
-    <View style={[{ paddingHorizontal: padded ? spacing.lg : 0, paddingBottom: spacing.xxxl + spacing.xxl }, contentStyle]}>
+    <View style={[{ flex: 1, paddingHorizontal: padded ? spacing.lg : 0, paddingBottom: scroll ? spacing.xxxl + spacing.xxl : 0 }, contentStyle]}>
       {children}
     </View>
   );
@@ -139,7 +139,7 @@ export function Header({
             {subtitle}
           </Text>
         ) : null}
-        <Text weight="bold" size={large ? 26 : 20} align={layout.textAlign}>
+        <Text weight="bold" size={large ? 26 : 20} align={layout.textAlign} style={large ? { lineHeight: 38 } : undefined}>
           {title}
         </Text>
       </View>
