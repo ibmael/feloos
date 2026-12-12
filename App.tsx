@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { BackHandler, Image, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import {
   Cairo_400Regular,
@@ -98,9 +98,9 @@ function Root() {
   if (!ready) return <Splash />;
   if (!state.settings.onboarded) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <View style={styles.container}>
         <Onboarding />
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -190,7 +190,7 @@ export default function App() {
   }
 
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StoreProvider>
         <StatusBar style="dark" />
         <Root />
