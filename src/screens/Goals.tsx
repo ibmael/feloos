@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Button, Card, EmptyState, Field, Header, Progress, Screen, Sheet, Text, useLayout } from '../components/ui';
 import { Donut } from '../components/charts';
 import { useStore } from '../store';
@@ -124,7 +124,7 @@ export function Goals({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   deleteBtn: {
     width: 48,
     height: 50,
@@ -133,4 +133,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Avatar, Button, Card, CategoryBadge, Chip, EmptyState, IconButton, Progress, Screen, Text, useLayout } from '../components/ui';
 import { CountUp, FadeIn } from '../components/motion';
 import { useStore } from '../store';
@@ -298,7 +298,7 @@ export function Home({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   topBar: {
     alignItems: 'center',
     gap: spacing.md,
@@ -340,4 +340,4 @@ const styles = StyleSheet.create({
   dailyFoot: { alignItems: 'center', justifyContent: 'space-between' },
   txnRow: { alignItems: 'center', gap: spacing.md, padding: spacing.md },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: spacing.md },
-});
+}));

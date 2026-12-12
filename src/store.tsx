@@ -65,6 +65,7 @@ interface StoreValue {
     setBaseCurrency: (currency: CurrencyCode) => void;
     updateSettings: (patch: Partial<Settings>) => void;
     setAvatar: (uri: string | null) => void;
+    setTheme: (theme: 'system' | 'light' | 'dark') => void;
     addTxn: (input: NewTxnInput) => Txn;
     removeTxn: (id: string) => void;
     upsertBudget: (input: { id?: string; category: CategoryId; amount: number; alertAt?: number }) => void;
@@ -188,6 +189,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const setAvatar = useCallback((uri: string | null) => {
     setState((prev) => ({ ...prev, settings: { ...prev.settings, avatar: uri ?? undefined } }));
+  }, []);
+
+  const setTheme = useCallback((theme: 'system' | 'light' | 'dark') => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, theme } }));
   }, []);
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
@@ -398,6 +403,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setBaseCurrency,
         updateSettings,
         setAvatar,
+        setTheme,
         addTxn,
         removeTxn,
         upsertBudget,
@@ -417,7 +423,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       state, ready, lang, t, toast, money, num,
-      completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar,
+      completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar, setTheme,
       addTxn, removeTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
       addAccount, removeAccount, updateHousehold, addMember, removeMember, eraseAll,
       showToast, dismissToast,

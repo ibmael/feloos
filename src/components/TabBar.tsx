@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, shadow, spacing } from '../theme';
+import { colors, shadow, spacing, themedStyles } from '../theme';
 import { Text, type IconName } from './ui';
 import { useStore } from '../store';
 import type { TKey } from '../i18n';
@@ -59,7 +59,7 @@ export function TabBar({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   wrap: {
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.sm,
@@ -99,4 +99,4 @@ const styles = StyleSheet.create({
     marginTop: -18,
     ...shadow,
   },
-});
+}));

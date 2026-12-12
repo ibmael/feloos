@@ -1,4 +1,5 @@
 import type { TKey } from '../i18n';
+import { getScheme } from '../theme';
 
 export type CategoryId =
   | 'food'
@@ -114,8 +115,19 @@ export function categoryLabelKey(id: CategoryId): TKey {
   return `cat.${id}` as TKey;
 }
 
+function mix(hex: string, target: string, ratio: number): string {
+  const parse = (value: string) => [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16));
+  const [r1, g1, b1] = parse(hex);
+  const [r2, g2, b2] = parse(target);
+  const blend = (a: number, b: number) => Math.round(a + (b - a) * ratio);
+  const to = (v: number) => v.toString(16).padStart(2, '0');
+  return `#${to(blend(r1, r2))}${to(blend(g1, g2))}${to(blend(b1, b2))}`;
+}
+
 export function categoryColor(id: CategoryId): string {
-  return CATEGORY_MAP[id]?.color ?? '#8A98A5';
+  const base = CATEGORY_MAP[id]?.color ?? '#8A98A5';
+  // Lift the icon colour a little on dark so it stays readable.
+  return getScheme() === 'dark' ? mix(base, '#FFFFFF', 0.18) : base;
 }
 
 export function categoryIcon(id: CategoryId): string {
@@ -123,7 +135,9 @@ export function categoryIcon(id: CategoryId): string {
 }
 
 export function categoryTint(id: CategoryId): string {
-  return CATEGORY_MAP[id]?.tint ?? '#F1F4F6';
+  const base = CATEGORY_MAP[id]?.tint ?? '#F1F4F6';
+  // On dark, the pale tint becomes a deep wash of the same hue.
+  return getScheme() === 'dark' ? mix(base, '#0C1418', 0.86) : base;
 }
 
 /** Find a category mentioned in free text, in either language. */

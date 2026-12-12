@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -17,7 +17,7 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, spacing } from './src/theme';
+import { colors, setScheme, spacing, themedStyles } from './src/theme';
 import { StoreProvider, useStore } from './src/store';
 import { TabBar, type TabId } from './src/components/TabBar';
 import { Text, ToastHost } from './src/components/ui';
@@ -69,6 +69,11 @@ function Splash() {
 
 function Root() {
   const { state, ready } = useStore();
+  const systemScheme = useColorScheme();
+  const override = state.settings.theme ?? 'system';
+  const scheme = override === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : override;
+  // Resolve the palette before anything below renders.
+  if (scheme !== undefined) setScheme(scheme);
   const [stack, setStack] = useState<Route[]>(['home']);
 
   const go = useCallback((route: Route) => {
@@ -136,7 +141,8 @@ function Root() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.container}>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <View style={styles.container} key={scheme}>
         <FadeIn key={route} offset={6}>
           {screen()}
         </FadeIn>
@@ -195,7 +201,7 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   container: { flex: 1, backgroundColor: colors.canvas },
   splash: {
@@ -215,4 +221,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? { boxShadow: '0 8px 24px rgba(14,116,144,0.25)' } : {}),
   },
-});
+}));

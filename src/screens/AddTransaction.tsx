@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Card, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { CATEGORIES, categoryColor, categoryIcon, categoryTint, SPEND_CATEGORIES, INCOME_CATEGORIES, type CategoryId } from '../lib/categories';
@@ -214,7 +214,7 @@ export function AddTransaction({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   header: { alignItems: 'center', padding: spacing.lg, gap: spacing.sm },
   closeBtn: {
     width: 36,
@@ -271,4 +271,4 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
-});
+}));
