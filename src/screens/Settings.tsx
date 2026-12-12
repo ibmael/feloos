@@ -1,3 +1,4 @@
+import { lockSupported, verifyDevice } from '../lib/appLock';
 import type {AppState} from '../types';
 import {makeBackup,makeCsv} from '../lib/backup';
 import {exportFile,pickBackup} from '../lib/backupFiles';
@@ -20,6 +21,11 @@ export function Settings({ nav }: { nav: Nav }) {
   const [exportSheet, setExportSheet] = useState(false);
   const [pendingBackup,setPendingBackup]=useState<AppState>();
   const [fileIssue,setFileIssue]=useState(false);
+  const setLock = async (enabled:boolean) => {
+    const result=await verifyDevice(t('lockUnlock'),t('cancel'));
+    if(result==='ok'||(!enabled&&result==='unsecured')) actions.updateSettings({appLock:enabled});
+    else actions.showToast({tone:'warn',title:t(result==='unsecured'?'lockSetDevice':'lockNoChange')});
+  };
   const exportData=async(kind:'csv'|'json')=>{try{setFileIssue(false);await exportFile(kind==='csv'?'Feloos-transactions.csv':'Feloos-backup.json',kind==='csv'?makeCsv(state):makeBackup(state),kind==='csv'?'text/csv':'application/json');}catch{setFileIssue(true);}};
   const selectBackup=async()=>{try{setFileIssue(false);const result=await pickBackup();if(result===null)setFileIssue(true);else if(result)setPendingBackup(result);}catch{setFileIssue(true);}};
   const [eraseSheet, setEraseSheet] = useState(false);
@@ -232,6 +238,7 @@ export function Settings({ nav }: { nav: Nav }) {
             </Text>
           </View>
         </View>
+        {lockSupported?<View style={{flexDirection:layout.row,justifyContent:'space-between',alignItems:'center',gap:spacing.sm}}><View style={{flex:1}}><Text weight="semibold">{t('lockSetting')}</Text><Text size={12} color={colors.muted}>{t('lockBody')}</Text></View><Switch accessibilityLabel={t('lockSetting')} value={!!settings.appLock} onValueChange={v=>void setLock(v)}/></View>:null}
         <Button label={t('exportData')} variant="ghost" icon="download-outline" onPress={() => setExportSheet(true)} />
         <Button label={t('eraseData')} variant="danger" icon="trash-can-outline" onPress={() => setEraseSheet(true)} />
       </Card>
