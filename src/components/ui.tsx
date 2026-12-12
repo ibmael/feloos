@@ -15,6 +15,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { AnimatedBar, PressScale } from './motion';
 import { colors, radius, shadow, spacing, type, type Weight } from '../theme';
 import { useStore } from '../store';
 
@@ -213,17 +214,18 @@ export function Button({
     danger: { bg: colors.dangerSoft, fg: colors.danger, border: colors.dangerSoft },
   }[variant];
   return (
-    <Pressable
+    <PressScale
       onPress={disabled || loading ? undefined : onPress}
-      style={({ pressed }) => [
+      disabled={disabled || loading}
+      style={[
         styles.button,
         {
           backgroundColor: palette.bg,
           borderColor: palette.border,
           flexDirection: layout.row,
-          opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
+          opacity: disabled ? 0.45 : 1,
         },
-        style,
+        style as ViewStyle,
       ]}
     >
       {loading ? <ActivityIndicator size="small" color={palette.fg} /> : null}
@@ -231,7 +233,7 @@ export function Button({
       <Text weight="semibold" size={15} color={palette.fg}>
         {label}
       </Text>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -265,13 +267,7 @@ export function Chip({
 }
 
 export function Progress({ value, color = colors.primary, height = 8 }: { value: number; color?: string; height?: number }) {
-  const layout = useLayout();
-  const pct = Math.max(0, Math.min(1, value));
-  return (
-    <View style={[styles.progressTrack, { height, flexDirection: layout.row }]}>
-      <View style={{ width: `${pct * 100}%`, backgroundColor: color, borderRadius: radius.pill }} />
-    </View>
-  );
+  return <AnimatedBar value={value} color={color} height={height} track={colors.border} />;
 }
 
 export function SectionHeader({
