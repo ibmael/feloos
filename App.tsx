@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { BackHandler, Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { BackHandler, Image, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -16,7 +16,7 @@ import {
   Inter_600SemiBold,
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+
 import { colors, setScheme, spacing, themedStyles } from './src/theme';
 import { StoreProvider, useStore } from './src/store';
 import { TabBar, type TabId } from './src/components/TabBar';
@@ -51,9 +51,7 @@ try {
 function Splash() {
   return (
     <View style={styles.splash}>
-      <View style={styles.logo}>
-        <MaterialCommunityIcons name="wallet" size={34} color={colors.white} />
-      </View>
+      <Image source={require('./assets/icon.png')} style={styles.logoImage} />
       <Text weight="bold" size={30} style={{ letterSpacing: -0.5, marginTop: spacing.lg }}>
         Feloos
       </Text>
@@ -212,6 +210,7 @@ const styles = themedStyles(() => StyleSheet.create({
     gap: spacing.md,
   },
   credit: { position: 'absolute', bottom: 56 },
+  logoImage: { width: 76, height: 76, borderRadius: 22 },
   logo: {
     width: 76,
     height: 76,

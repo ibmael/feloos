@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, shadow, spacing, themedStyles } from '../theme';
 import { Button, Card, CountryBadge, Field, Text, useLayout } from '../components/ui';
@@ -10,6 +11,7 @@ import type { Lang } from '../i18n';
 export function Onboarding() {
   const { t, lang, actions, state } = useStore();
   const layout = useLayout();
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
   const [country, setCountry] = useState<CountryCode>(state.settings.country);
   const [name, setName] = useState('');
@@ -185,7 +187,7 @@ export function Onboarding() {
         ) : null}
       </ScrollView>
 
-      <View style={[styles.footer, { flexDirection: layout.row }]}>
+      <View style={[styles.footer, { flexDirection: layout.row, paddingBottom: spacing.lg + insets.bottom }]}>
         {step > 0 ? (
           <Button label={t('back')} variant="ghost" onPress={() => setStep(step - 1)} style={{ flex: 1 }} />
         ) : null}
@@ -202,7 +204,7 @@ export function Onboarding() {
 
 const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  scroll: { padding: spacing.xl, paddingTop: spacing.xxl, gap: spacing.xl, flexGrow: 1 },
+  scroll: { padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xl, gap: spacing.lg, flexGrow: 1 },
   progressRow: { flexDirection: 'row', gap: 6 },
   progressDot: { height: 4, borderRadius: 2 },
   logo: {

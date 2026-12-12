@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Localization from 'expo-localization';
 import { createSeedState } from './lib/seed';
 import { makeT, type Lang, type T, type TKey } from './i18n';
 import type {
@@ -86,8 +87,18 @@ interface StoreValue {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
+function phoneLanguage(): Lang {
+  try {
+    const code = Localization.getLocales()?.[0]?.languageCode;
+    return code === 'ar' ? 'ar' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
 function initialState(): AppState {
-  return createSeedState({ name: '', country: 'EG', currency: 'EGP' });
+  const state = createSeedState({ name: '', country: 'EG', currency: 'EGP' });
+  return { ...state, settings: { ...state.settings, lang: phoneLanguage() } };
 }
 
 function uid(prefix: string): string {
