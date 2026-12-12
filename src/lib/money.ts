@@ -1,0 +1,87 @@
+import type { Lang } from '../i18n';
+
+export type CurrencyCode = 'EGP' | 'SAR' | 'AED' | 'EUR';
+export type CountryCode = 'EG' | 'SA' | 'AE' | 'DE';
+
+export interface CurrencyMeta {
+  code: CurrencyCode;
+  country: CountryCode;
+  flag: string;
+  en: string;
+  ar: string;
+  symbol: string;
+  /** Units of this currency per 1 EUR. Used only for cross-currency totals. */
+  perEur: number;
+}
+
+export const CURRENCIES: Record<CurrencyCode, CurrencyMeta> = {
+  EGP: { code: 'EGP', country: 'EG', flag: '🇪🇬', en: 'Egyptian Pound', ar: 'الجنيه المصري', symbol: 'ج.م', perEur: 52.4 },
+  SAR: { code: 'SAR', country: 'SA', flag: '🇸🇦', en: 'Saudi Riyal', ar: 'الريال السعودي', symbol: 'ر.س', perEur: 4.02 },
+  AED: { code: 'AED', country: 'AE', flag: '🇦🇪', en: 'UAE Dirham', ar: 'الدرهم الإماراتي', symbol: 'د.إ', perEur: 3.93 },
+  EUR: { code: 'EUR', country: 'DE', flag: '🇩🇪', en: 'Euro', ar: 'اليورو', symbol: '€', perEur: 1 },
+};
+
+export const CURRENCY_CODES = Object.keys(CURRENCIES) as CurrencyCode[];
+export const COUNTRIES: CountryCode[] = ['EG', 'SA', 'AE', 'DE'];
+
+export function currencyForCountry(country: CountryCode): CurrencyCode {
+  const found = CURRENCY_CODES.find((code) => CURRENCIES[code].country === country);
+  return found ?? 'EGP';
+}
+
+/** Group thousands with a comma, keep up to `decimals` fraction digits. */
+export function formatNumber(value: number, decimals = 2): string {
+  const negative = value < 0;
+  const abs = Math.abs(value);
+  const rounded = Number(abs.toFixed(decimals));
+  const [whole, fraction] = rounded.toFixed(decimals).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const body = fraction && Number(fraction) > 0 ? `${grouped}.${fraction}` : grouped;
+  return negative ? `-${body}` : body;
+}
+
+export interface MoneyOptions {
+  decimals?: number;
+  /** Hide the currency marker (for compact chips). */
+  bare?: boolean;
+  signed?: boolean;
+}
+
+export function formatMoney(
+  value: number,
+  currency: CurrencyCode,
+  lang: Lang,
+  options: MoneyOptions = {}
+): string {
+  const { decimals, bare, signed } = options;
+  const digits = decimals ?? (Number.isInteger(Number(value.toFixed(2))) ? 0 : 2);
+  const sign = signed && value > 0 ? '+' : '';
+  const number = `${sign}${formatNumber(value, digits)}`;
+  if (bare) return number;
+  const meta = CURRENCIES[currency];
+  return lang === 'ar' ? `${number} ${meta.symbol}` : `${meta.code} ${number}`;
+}
+
+/** Convert between any two supported currencies through EUR. */
+export function convert(value: number, from: CurrencyCode, to: CurrencyCode): number {
+  if (from === to) return value;
+  const eur = value / CURRENCIES[from].perEur;
+  return eur * CURRENCIES[to].perEur;
+}
+
+export function rateLine(from: CurrencyCode, to: CurrencyCode): number {
+  return convert(1, from, to);
+}
+
+/** Parse "1,250.50" or Arabic-Indic digits into a number. */
+export function parseAmount(raw: string): number | null {
+  const normalized = raw
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[,\u066C\u060C\s]/g, '')
+    .replace(/[٫]/g, '.');
+  const match = normalized.match(/-?\d+(\.\d+)?/);
+  if (!match) return null;
+  const value = Number(match[0]);
+  return Number.isFinite(value) ? value : null;
+}
