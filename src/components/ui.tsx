@@ -69,7 +69,7 @@ export function Screen({
   footer?: React.ReactNode;
 }) {
   const body = (
-    <View style={[{ flex: 1, paddingHorizontal: padded ? spacing.lg : 0, paddingBottom: scroll ? spacing.xxxl + spacing.xxl : 0 }, contentStyle]}>
+    <View style={[{ flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: padded ? spacing.lg : 0, paddingBottom: scroll ? spacing.xxxl + spacing.xxl : 0 }, contentStyle]}>
       {children}
     </View>
   );
