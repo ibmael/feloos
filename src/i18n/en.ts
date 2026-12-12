@@ -208,6 +208,7 @@ export const en = {
   voiceTitle: 'Say it',
   voiceHint: 'Say something like "150 pounds on fuel"',
   voiceListening: 'Listening…',
+  voiceStop: 'Stop listening',
   voiceTap: 'Tap to speak',
   voiceTypeInstead: 'Type instead',
   voiceUnsupported: 'Voice input is not available here. Tap the mic on your keyboard, or type.',

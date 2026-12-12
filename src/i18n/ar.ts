@@ -197,6 +197,7 @@ export const ar: Dict = {
   voiceTitle: 'قولها',
   voiceHint: 'قول حاجة زي "١٥٠ جنيه بنزين"',
   voiceListening: 'بسمعك…',
+  voiceStop: 'وقف السمع',
   voiceTap: 'دوس تتكلم',
   voiceTypeInstead: 'اكتب بدل الصوت',
   voiceUnsupported: 'إدخال الصوت مش متاح هنا. دوس المايك في الكيبورد، أو اكتب.',

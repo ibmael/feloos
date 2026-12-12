@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing } from '../theme';
 import { Button, Card, Field, Text, useLayout } from '../components/ui';
@@ -51,6 +51,8 @@ export function Voice({ nav }: { nav: Nav }) {
   const [text, setText] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [supported, setSupported] = useState(true);
+  const [level, setLevel] = useState(0);
+  const ripple = useRef(new Animated.Value(0)).current;
   const recognition = useRef<RecognitionLike | null>(null);
   const nativeSubs = useRef<{ remove: () => void }[]>([]);
 
@@ -70,6 +72,16 @@ export function Voice({ nav }: { nav: Nav }) {
       nativeSubs.current = [];
     };
   }, []);
+
+  useEffect(() => {
+    const target = listening ? level : 0;
+    Animated.timing(ripple, {
+      toValue: target,
+      duration: 140,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [level, listening, ripple]);
 
   const startNative = async (): Promise<boolean> => {
     const speech = loadNativeSpeech();
@@ -91,6 +103,12 @@ export function Voice({ nav }: { nav: Nav }) {
           const heard = event?.results?.[0]?.transcript ?? '';
           if (heard) setText(heard);
         }),
+        module.addListener('volumechange', (event: { value?: number }) => {
+          // Android reports roughly -2..10 dB; normalise and clamp.
+          const raw = typeof event?.value === 'number' ? event.value : -2;
+          const next = Math.max(0, Math.min(1, (raw + 2) / 12));
+          setLevel(next);
+        }),
         module.addListener('end', () => setListening(false)),
         module.addListener('error', (event: { error?: string }) => {
           setListening(false);
@@ -99,8 +117,9 @@ export function Voice({ nav }: { nav: Nav }) {
       ];
       module.start({
         lang: lang === 'ar' ? 'ar-EG' : 'en-US',
-        interimResults: false,
+        interimResults: true,
         continuous: false,
+        volumeChangeEventOptions: { enabled: true, intervalMillis: 120 },
       });
       setListening(true);
       setNotice(null);
@@ -152,6 +171,10 @@ export function Voice({ nav }: { nav: Nav }) {
     setNotice(t('voiceUnsupported'));
   };
 
+  useEffect(() => {
+    if (!listening) setLevel(0);
+  }, [listening]);
+
   const add = () => {
     if (!parsed?.amount || !account) return;
     actions.addTxn({
@@ -184,9 +207,35 @@ export function Voice({ nav }: { nav: Nav }) {
           {t('voiceHint')}
         </Text>
 
-        <Pressable onPress={start} style={[styles.mic, listening && { backgroundColor: colors.danger }]}>
-          <MaterialCommunityIcons name={listening ? 'stop' : 'microphone'} size={40} color={colors.white} />
-        </Pressable>
+        <View style={styles.micWrap}>
+          {[0, 1, 2].map((ring) => (
+            <Animated.View
+              key={ring}
+              pointerEvents="none"
+              style={[
+                styles.ripple,
+                {
+                  opacity: ripple.interpolate({ inputRange: [0, 1], outputRange: [0, 0.28 - ring * 0.07] }),
+                  transform: [
+                    {
+                      scale: ripple.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [1 + ring * 0.06, 1.35 + ring * 0.28],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            />
+          ))}
+          <Pressable
+            onPress={start}
+            style={[styles.mic, listening && { backgroundColor: colors.danger }]}
+            accessibilityLabel={listening ? t('voiceStop') : t('voiceTap')}
+          >
+            <MaterialCommunityIcons name={listening ? 'stop' : 'microphone'} size={40} color={colors.white} />
+          </Pressable>
+        </View>
         <Text size={13} weight="medium" color={listening ? colors.danger : colors.inkSoft}>
           {listening ? t('voiceListening') : t('voiceTap')}
         </Text>
@@ -259,6 +308,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
+  },
+  micWrap: { alignItems: 'center', justifyContent: 'center' },
+  ripple: {
+    position: 'absolute',
+    width: 132,
+    height: 132,
+    borderRadius: 66,
+    backgroundColor: colors.primary,
   },
   mic: {
     width: 108,
