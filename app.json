@@ -63,6 +63,7 @@
           }
         }
       ],
+      "./plugins/withNotificationCapture",
       "./plugins/withTessdata",
       "./plugins/withResConfigs",
       [

@@ -1,0 +1,7 @@
+{
+  "name": "notification-capture",
+  "version": "1.0.0",
+  "description": "Reads card and InstaPay notifications on Android so Feloos can record a purchase without typing.",
+  "main": "index.ts",
+  "private": true
+}

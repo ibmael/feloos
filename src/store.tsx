@@ -14,6 +14,7 @@ import { makeT, type Lang, type T, type TKey } from './i18n';
 import type {
   Account,
   AppState,
+  Capture,
   Budget,
   Goal,
   Household,
@@ -27,6 +28,8 @@ import type { CategoryId } from './lib/categories';
 import { currencyForCountry, formatMoney, formatNumber, type CountryCode, type CurrencyCode } from './lib/money';
 import { isoDate, monthKey } from './lib/dates';
 import { budgetUsage, toBase } from './lib/selectors';
+import { parseNotification, captureKey } from './lib/notificationParse';
+import { drainNotifications, captureAvailable, captureEnabled, openCaptureSettings } from 'notification-capture';
 
 const STORAGE_KEY = 'feloos.state.v1';
 
@@ -79,6 +82,12 @@ interface StoreValue {
     updateHousehold: (patch: Partial<Household>) => void;
     addMember: (name: string) => void;
     removeMember: (id: string) => void;
+    syncCaptures: () => number;
+    acceptCapture: (id: string) => void;
+    ignoreCapture: (id: string) => void;
+    clearCaptures: () => void;
+    captureStatus: () => { available: boolean; enabled: boolean };
+    openCaptureSettings: () => void;
     eraseAll: () => void;
     showToast: (toast: Toast) => void;
     dismissToast: () => void;
@@ -118,7 +127,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         if (!cancelled && raw) {
           const parsed = JSON.parse(raw) as AppState;
-          if (parsed && parsed.version === 1 && parsed.settings) setState(parsed);
+          if (parsed && parsed.version === 1 && parsed.settings) {
+            const base = initialState();
+            setState({
+              ...base,
+              ...parsed,
+              settings: { ...base.settings, ...parsed.settings },
+              captures: Array.isArray(parsed.captures) ? parsed.captures : [],
+              alertsSeen: Array.isArray(parsed.alertsSeen) ? parsed.alertsSeen : [],
+            });
+          }
         }
       } catch {
         // A corrupt payload falls back to the starter state.
@@ -383,6 +401,78 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  /** Reads every notification captured since the last sync and keeps the ones
+   *  that parse as a payment, skipping anything already seen. */
+  const syncCaptures = useCallback(() => {
+    const incoming = drainNotifications();
+    if (!incoming.length) return 0;
+    let added = 0;
+    setState((prev) => {
+      const known = new Set(prev.captures.map((item) => item.id));
+      const keys = new Set(prev.captures.map((item) => item.id.split('#')[0]));
+      const next: Capture[] = [];
+      for (const notification of incoming) {
+        const draft = parseNotification(notification);
+        if (!draft) continue;
+        const key = captureKey(draft);
+        if (keys.has(key)) continue;
+        const id = `${key}#${notification.postedAt}`;
+        if (known.has(id)) continue;
+        keys.add(key);
+        known.add(id);
+        next.push({ ...draft, id, status: 'pending' });
+      }
+      if (!next.length) return prev;
+      added = next.length;
+      return { ...prev, captures: [...next, ...prev.captures].slice(0, 200) };
+    });
+    return added;
+  }, []);
+
+  const acceptCapture = useCallback((id: string) => {
+    setState((prev) => {
+      const capture = prev.captures.find((item) => item.id === id);
+      if (!capture || capture.status !== 'pending') return prev;
+      const account = prev.accounts.find((entry) => entry.currency === (capture.currency ?? prev.settings.currency)) ?? prev.accounts[0];
+      const txn: Txn = {
+        id: `txn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        amount: capture.amount,
+        currency: capture.currency ?? prev.settings.currency,
+        kind: capture.kind,
+        category: capture.category,
+        accountId: account?.id ?? '',
+        note: capture.source,
+        merchant: capture.merchant ?? undefined,
+        date: isoDate(new Date(capture.postedAt)),
+        createdAt: Date.now(),
+        source: 'notification',
+        household: false,
+      };
+      return {
+        ...prev,
+        txns: [txn, ...prev.txns],
+        captures: prev.captures.map((item) => (item.id === id ? { ...item, status: 'added' as const } : item)),
+      };
+    });
+  }, []);
+
+  const ignoreCapture = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      captures: prev.captures.map((item) => (item.id === id ? { ...item, status: 'ignored' as const } : item)),
+    }));
+  }, []);
+
+  const clearCaptures = useCallback(() => {
+    setState((prev) => ({ ...prev, captures: prev.captures.filter((item) => item.status === 'pending') }));
+  }, []);
+
+  const captureStatus = useCallback(() => ({ available: captureAvailable(), enabled: captureEnabled() }), []);
+
+  const openCaptureSettingsAction = useCallback(() => {
+    openCaptureSettings();
+  }, []);
+
   const eraseAll = useCallback(() => {
     setState((prev) => ({
       ...createSeedState({
@@ -408,6 +498,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       money,
       num,
       actions: {
+        syncCaptures,
+        acceptCapture,
+        ignoreCapture,
+        clearCaptures,
+        captureStatus,
+        openCaptureSettings: openCaptureSettingsAction,
         completeOnboarding,
         setLang,
         setCountry,

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { BackHandler, Image, Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { AppState, BackHandler, Image, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -66,7 +66,7 @@ function Splash() {
 }
 
 function Root() {
-  const { state, ready } = useStore();
+  const { state, ready, actions } = useStore();
   const systemScheme = useColorScheme();
   const override = state.settings.theme ?? 'system';
   const scheme = override === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : override;
@@ -94,6 +94,17 @@ function Root() {
     });
     return () => subscription.remove();
   }, [stack.length, back]);
+
+  // Pull anything the notification listener stored while the app was closed or in
+  // the background, as soon as the app comes back to the front.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    actions.syncCaptures();
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') actions.syncCaptures();
+    });
+    return () => subscription.remove();
+  }, [actions]);
 
   if (!ready) return <Splash />;
   if (!state.settings.onboarded) {
