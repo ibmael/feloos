@@ -1,3 +1,6 @@
+import type {AppState} from '../types';
+import {makeBackup,makeCsv} from '../lib/backup';
+import {exportFile,pickBackup} from '../lib/backupFiles';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -15,6 +18,10 @@ export function Settings({ nav }: { nav: Nav }) {
   const [langSheet, setLangSheet] = useState(false);
   const [countrySheet, setCountrySheet] = useState(false);
   const [exportSheet, setExportSheet] = useState(false);
+  const [pendingBackup,setPendingBackup]=useState<AppState>();
+  const [fileIssue,setFileIssue]=useState(false);
+  const exportData=async(kind:'csv'|'json')=>{try{setFileIssue(false);await exportFile(kind==='csv'?'Feloos-transactions.csv':'Feloos-backup.json',kind==='csv'?makeCsv(state):makeBackup(state),kind==='csv'?'text/csv':'application/json');}catch{setFileIssue(true);}};
+  const selectBackup=async()=>{try{setFileIssue(false);const result=await pickBackup();if(result===null)setFileIssue(true);else if(result)setPendingBackup(result);}catch{setFileIssue(true);}};
   const [eraseSheet, setEraseSheet] = useState(false);
 
   const settings = state.settings;
@@ -48,12 +55,6 @@ export function Settings({ nav }: { nav: Nav }) {
         <MaterialCommunityIcons name={layout.isRTL ? 'chevron-left' : 'chevron-right'} size={18} color={colors.faint} />
       ) : null}
     </Pressable>
-  );
-
-  const exportJson = JSON.stringify(
-    { exportedAt: new Date().toISOString(), settings, accounts: state.accounts, txns: state.txns, budgets: state.budgets, goals: state.goals, household: state.household, supplyItems: state.supplyItems, supplyEvents: state.supplyEvents },
-    null,
-    2
   );
 
   return (
@@ -294,13 +295,10 @@ export function Settings({ nav }: { nav: Nav }) {
         </View>
       </Sheet>
 
-      <Sheet visible={exportSheet} onClose={() => setExportSheet(false)} title={t('exportData')}>
-        <ScrollView style={{ maxHeight: 380 }}>
-          <Text size={11} style={{ fontFamily: 'monospace' }}>
-            {exportJson}
-          </Text>
-        </ScrollView>
+      <Sheet visible={exportSheet && !pendingBackup} onClose={() => setExportSheet(false)} title={t('exportData')}>
+        <View style={{gap:spacing.sm}}><Text size={13}>{t('backupPrivate')}</Text><Button label={t('backupCsv')} onPress={()=>void exportData('csv')}/><Button label={t('backupJson')} variant="soft" onPress={()=>void exportData('json')}/><Button label={t('backupRestore')} variant="ghost" onPress={()=>void selectBackup()}/>{fileIssue?<Text color={colors.danger}>{t('backupFailed')}</Text>:null}</View>
       </Sheet>
+      {pendingBackup?<Sheet visible onClose={()=>setPendingBackup(undefined)} title={t('backupConfirm')} footer={<Button variant="danger" label={t('backupRestore')} onPress={()=>{actions.restoreBackup(pendingBackup);setPendingBackup(undefined);setExportSheet(false);actions.showToast({tone:'info',title:t('backupDone')});}}/>}><Text>{t('backupReplace',{count:pendingBackup.txns.length})}</Text></Sheet>:null}
 
       <Sheet
         visible={eraseSheet}
