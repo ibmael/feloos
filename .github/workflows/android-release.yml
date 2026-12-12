@@ -1,4 +1,4 @@
-name: Android ARM64 build
+name: Android ARM64 build (no SMS)
 on:
   workflow_dispatch:
 permissions:
@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 25
     env:
       CI: 'true'
-      FELOOS_BANK_SMS: '1'
+      FELOOS_BANK_SMS: '0'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
