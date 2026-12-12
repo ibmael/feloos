@@ -45,6 +45,8 @@ export function createSeedState(params: {
       members: [{ id: 'mem_you', name, share: 1 }],
     },
     alertsSeen: [],
+    supplyItems: [],
+    supplyEvents: [],
     captures: [],
     captureSeen: [],
     captureSignatures: [],

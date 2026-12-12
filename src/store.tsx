@@ -20,12 +20,15 @@ import type {
   Household,
   Member,
   Settings,
+  SupplyEvent,
+  SupplyItem,
   Txn,
   TxnKind,
   TxnSource,
 } from './types';
 import { detectCategory, type CategoryId } from './lib/categories';
 import { currencyForCountry, formatMoney, formatNumber, type CountryCode, type CurrencyCode } from './lib/money';
+import { supplyStats } from './lib/supplies';
 import { matchNewDraft } from './lib/captureDedup';
 import { isoDate, monthKey } from './lib/dates';
 import { budgetUsage, toBase } from './lib/selectors';
@@ -84,6 +87,8 @@ interface StoreValue {
     updateHousehold: (patch: Partial<Household>) => void;
     addMember: (name: string) => void;
     removeMember: (id: string) => void;
+    addSupply: (input: {name: string; unit: string; lowAt: number; target: number; initial: number}) => boolean;
+    moveSupply: (input: {id: string; kind: 'buy' | 'take'; quantity: number; person: string; cost?: number; accountId?: string}) => boolean;
     syncCaptures: () => void;
     acceptCapture: (id: string, input: NewTxnInput) => void;
     ignoreCapture: (id: string) => void;
@@ -135,6 +140,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               ...parsed,
               settings: { ...base.settings, ...parsed.settings },
               captures: Array.isArray(parsed.captures) ? parsed.captures.filter((item) => /^[a-f0-9]{64}$/.test(item?.id)) : [],
+              supplyItems: Array.isArray(parsed.supplyItems) ? parsed.supplyItems : [],
+              supplyEvents: Array.isArray(parsed.supplyEvents) ? parsed.supplyEvents : [],
               captureSeen: Array.isArray(parsed.captureSeen) ? parsed.captureSeen : [],
               captureSignatures: Array.isArray(parsed.captureSignatures) ? parsed.captureSignatures : [],
               alertsSeen: Array.isArray(parsed.alertsSeen) ? parsed.alertsSeen : [],
@@ -406,6 +413,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const addSupply = useCallback<StoreValue['actions']['addSupply']>((input) => {
+    const name = input.name.trim(), unit = input.unit.trim();
+    if (!name || !unit || ![input.lowAt, input.target, input.initial].every((n) => Number.isFinite(n) && n >= 0 && n <= 1_000_000) || input.target <= input.lowAt) return false;
+    if (state.supplyItems.some((item) => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return false;
+    const at = Date.now();
+    const item: SupplyItem = { id: uid('supply'), name, unit, lowAt: input.lowAt, target: input.target, createdAt: at };
+    const event: SupplyEvent = { id: uid('stock'), itemId: item.id, at, kind: 'initial', quantity: input.initial };
+    setState((prev) => ({ ...prev, supplyItems: [...prev.supplyItems, item], supplyEvents: input.initial > 0 ? [...prev.supplyEvents, event] : prev.supplyEvents }));
+    return true;
+  }, [state.supplyItems]);
+
+  const moveSupply = useCallback<StoreValue['actions']['moveSupply']>((input) => {
+    const item = state.supplyItems.find((entry) => entry.id === input.id);
+    const person = input.person.trim();
+    if (!item || !person || !Number.isFinite(input.quantity) || input.quantity <= 0 || input.quantity > 1_000_000) return false;
+    const previous = supplyStats(item, state.supplyEvents);
+    if (input.kind === 'take' && input.quantity > previous.quantity) return false;
+    const account = state.accounts.find((entry) => entry.id === input.accountId);
+    if (input.cost !== undefined && (input.kind !== 'buy' || !Number.isFinite(input.cost) || input.cost <= 0 || !account)) return false;
+    const at = Date.now();
+    const event: SupplyEvent = { id: uid('stock'), itemId: item.id, kind: input.kind, quantity: input.quantity, person, at, cost: input.cost, currency: account?.currency };
+    const txn: Txn | undefined = input.cost && account ? {
+      id: uid('txn'), amount: input.cost, currency: account.currency, kind: 'expense', category: 'groceries',
+      accountId: account.id, merchant: item.name, note: '', date: isoDate(new Date(at)), createdAt: at, source: 'manual', household: true,
+    } : undefined;
+    if (txn) event.txnId = txn.id;
+    setState((prev) => {
+      if (input.kind === 'take' && input.quantity > supplyStats(item, prev.supplyEvents).quantity) return prev;
+      return { ...prev, supplyEvents: [...prev.supplyEvents, event], txns: txn ? [txn, ...prev.txns] : prev.txns };
+    });
+    if (input.kind === 'take' && !previous.low && supplyStats(item, [...state.supplyEvents, event]).low) {
+      showToast({tone: 'warn', title: t('suppliesLow'), body: item.name});
+    }
+    return true;
+  }, [state.supplyItems, state.supplyEvents, state.accounts, showToast, t]);
+
   const syncCaptures = useCallback(() => {
     const incoming = peekPayments();
     if (!incoming.length) return;
@@ -509,6 +552,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       money,
       num,
       actions: {
+        addSupply,
+        moveSupply,
         syncCaptures,
         acceptCapture,
         ignoreCapture,
@@ -544,7 +589,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar, setTheme,
       addTxn, removeTxn, updateTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
       addAccount, removeAccount, updateHousehold, addMember, removeMember, eraseAll,
-      showToast, dismissToast, syncCaptures, acceptCapture, ignoreCapture, captureStatus, openCaptureSettingsAction,
+      showToast, dismissToast, addSupply, moveSupply, syncCaptures, acceptCapture, ignoreCapture, captureStatus, openCaptureSettingsAction,
     ]
   );
 

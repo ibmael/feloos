@@ -105,6 +105,27 @@ export interface CaptureSignature {
   paired: boolean;
 }
 
+export interface SupplyItem {
+  id: string;
+  name: string;
+  unit: string;
+  lowAt: number;
+  target: number;
+  createdAt: number;
+}
+
+export interface SupplyEvent {
+  id: string;
+  itemId: string;
+  at: number;
+  kind: 'initial' | 'buy' | 'take';
+  quantity: number;
+  person?: string;
+  cost?: number;
+  currency?: CurrencyCode;
+  txnId?: string;
+}
+
 export interface AppState {
   version: 1;
   settings: Settings;
@@ -113,6 +134,8 @@ export interface AppState {
   budgets: Budget[];
   goals: Goal[];
   household: Household;
+  supplyItems: SupplyItem[];
+  supplyEvents: SupplyEvent[];
   /** Budget alert keys already shown, so a warning fires once per period. */
   alertsSeen: string[];
   /** Purchases picked up from notifications, waiting to be confirmed. */

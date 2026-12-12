@@ -8,6 +8,7 @@ export type Route =
   | 'goals'
   | 'accounts'
   | 'household'
+  | 'supplies'
   | 'ask'
   | 'capture'
   | 'capture-review'
