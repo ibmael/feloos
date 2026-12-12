@@ -101,6 +101,7 @@ interface StoreValue {
     ignoreCapture: (id: string) => void;
     captureStatus: () => { available: boolean; enabled: boolean };
     openCaptureSettings: () => void;
+    restoreBackup: (v:AppState)=>void;
     eraseAll: () => void;
     showToast: (toast: Toast) => void;
     dismissToast: () => void;
@@ -567,6 +568,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     openCaptureSettings();
   }, []);
 
+  const restoreBackup = useCallback((backup:AppState)=>{
+    clearPayments();
+    // Device credentials and notification consent belong to this installation, not the file.
+    setState(prev=>({...backup,settings:{...backup.settings,onboarded:prev.settings.onboarded,appLock:prev.settings.appLock,budgetPush:prev.settings.budgetPush,dailyReminder:undefined},recurring:backup.recurring.map(r=>({...r,reminder:false}))}));
+  },[]);
+
   const eraseAll = useCallback(() => {
     clearPayments();
     setState((prev) => ({
@@ -622,6 +629,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         updateHousehold,
         addMember,
         removeMember,
+        restoreBackup,
         eraseAll,
         showToast,
         dismissToast,
@@ -631,7 +639,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state, ready, lang, t, toast, money, num,
       completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar, setTheme,
       addTxn, removeTxn, updateTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
-      addAccount, removeAccount, updateHousehold, addMember, removeMember, eraseAll,
+      addAccount, removeAccount, updateHousehold, addMember, removeMember, restoreBackup, eraseAll,
       showToast, dismissToast, addSupply, moveSupply, importSupplies, saveRule, removeRule, resolveRule, syncCaptures, acceptCapture, ignoreCapture, captureStatus, openCaptureSettingsAction,
     ]
   );
