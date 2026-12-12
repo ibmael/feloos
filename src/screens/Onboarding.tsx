@@ -43,7 +43,6 @@ export function Onboarding() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.top}>
         <View style={styles.progressRow}>
           {Array.from({ length: totalSteps }).map((_, index) => (
             <View
@@ -53,6 +52,7 @@ export function Onboarding() {
           ))}
         </View>
 
+        <View style={styles.top}>
         <View style={styles.body}>
         {step === 0 ? (
           <View style={{ gap: spacing.lg }}>
