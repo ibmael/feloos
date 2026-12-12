@@ -98,11 +98,13 @@ export function Ask({ nav }: { nav: Nav }) {
             </View>
           ))
         )}
-        <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm }}>
-          {suggestions.slice(0, 3).map((item) => (
-            <Chip key={item} label={item} onPress={() => ask(item)} />
-          ))}
-        </View>
+        {turns.length > 0 ? (
+          <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm }}>
+            {suggestions.slice(0, 3).map((item) => (
+              <Chip key={item} label={item} onPress={() => ask(item)} />
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={[styles.composer, { flexDirection: layout.row }]}>
