@@ -32,7 +32,19 @@ jobs:
       - name: Assemble unsigned ARM64 release
         working-directory: android
         run: |
-          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$RUNNER_TEMP/android-sdk}}"
+          sdk_manager="$(find "$sdk_root/cmdline-tools" -name sdkmanager -type f -print -quit 2>/dev/null || true)"
+          if [ -z "$sdk_manager" ]; then
+            mkdir -p "$sdk_root/cmdline-tools"
+            curl -fsSL --retry 2 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/android-command-line-tools.zip"
+            unzip -q "$RUNNER_TEMP/android-command-line-tools.zip" -d "$RUNNER_TEMP/android-command-line-tools"
+            mv "$RUNNER_TEMP/android-command-line-tools/cmdline-tools" "$sdk_root/cmdline-tools/feloos-build"
+            sdk_manager="$sdk_root/cmdline-tools/feloos-build/bin/sdkmanager"
+          fi
+          export ANDROID_HOME="$sdk_root" ANDROID_SDK_ROOT="$sdk_root"
+          # With pipefail off, yes getting SIGPIPE is harmless; sdkmanager still has to succeed.
+          (set +o pipefail; yes | "$sdk_manager" --sdk_root="$sdk_root" --licenses >/dev/null)
+          "$sdk_manager" --sdk_root="$sdk_root" 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
           # Expo's template signs release builds with the debug key by default. Remove that line
           # from the generated file so the output can be signed offline with the real release key.
           test "$(grep -cE '^ +signingConfig signingConfigs.debug$' app/build.gradle)" -eq 2
