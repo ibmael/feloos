@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 /**
  * Light motion for Feloos, built on React Native's own Animated API.
@@ -103,8 +103,21 @@ export function PressScale({
       stiffness: 420,
       mass: 0.5,
     }).start();
+  // Layout props that size the pressable itself must sit on the Pressable, not on
+  // the inner view, or flex: 1 / flex: 2 buttons never stretch inside a row.
+  const flat = (StyleSheet.flatten(style) || {}) as ViewStyle;
+  const outer: ViewStyle = {};
+  const LAYOUT_KEYS = [
+    'flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'width', 'minWidth', 'maxWidth',
+    'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical',
+  ] as const;
+  for (const key of LAYOUT_KEYS) {
+    const value = flat[key];
+    if (value !== undefined) (outer as Record<string, unknown>)[key] = value;
+  }
   return (
     <Pressable
+      style={outer}
       onPress={onPress}
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
@@ -115,7 +128,9 @@ export function PressScale({
         if (motionAllowed()) spring(1);
       }}
     >
-      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
+      <Animated.View style={[{ flexGrow: 1, alignSelf: 'stretch' }, style, { transform: [{ scale }] }]}>
+        {children}
+      </Animated.View>
     </Pressable>
   );
 }

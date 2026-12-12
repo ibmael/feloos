@@ -33,7 +33,7 @@ export function Onboarding() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.progressRow}>
           {Array.from({ length: totalSteps }).map((_, index) => (
             <View
@@ -43,6 +43,7 @@ export function Onboarding() {
           ))}
         </View>
 
+        <View style={styles.body}>
         {step === 0 ? (
           <View style={{ gap: spacing.xl }}>
             <View style={styles.logo}>
@@ -185,9 +186,10 @@ export function Onboarding() {
             </View>
           </View>
         ) : null}
+        </View>
       </ScrollView>
 
-      <View style={[styles.footer, { flexDirection: layout.row, paddingBottom: spacing.lg + insets.bottom }]}>
+      <View style={[styles.footer, { flexDirection: layout.row, paddingBottom: spacing.lg + Math.max(insets.bottom, spacing.lg) }]}>
         {step > 0 ? (
           <Button label={t('back')} variant="ghost" onPress={() => setStep(step - 1)} style={{ flex: 1 }} />
         ) : null}
@@ -235,7 +237,10 @@ const styles = themedStyles(() => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  scrollView: { flex: 1, minHeight: 0 },
+  body: { flexGrow: 1, justifyContent: 'center', gap: spacing.lg },
   footer: {
+    flexShrink: 0,
     padding: spacing.lg,
     gap: spacing.md,
     backgroundColor: colors.canvas,
