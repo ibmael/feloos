@@ -38,8 +38,8 @@ export interface OcrProblem {
 
 export type OcrOutcome = { ok: true; attempts: OcrAttempt[] } | ({ ok: false } & OcrProblem);
 
-const MLKIT_TIMEOUT_MS = 20000;
-const TESSERACT_TIMEOUT_MS = 45000;
+const MLKIT_TIMEOUT_MS = 12000;
+const TESSERACT_TIMEOUT_MS = 23000;
 
 // Metro needs static require calls, and each one is wrapped so a module that is
 // missing (or a platform where it cannot load) just means "not available".
@@ -115,11 +115,11 @@ async function readWithMlKit(uri: string): Promise<EngineRead> {
   }
 }
 
-async function readWithTesseract(uri: string, lang: string): Promise<EngineRead> {
+async function readWithTesseract(uri: string, lang: string, column: boolean): Promise<EngineRead> {
   const module = loadTesseract();
   if (!module) return { text: null, error: 'Tesseract module not loaded' };
   try {
-    const raw = await withTimeout(module.recognize(uri, lang), TESSERACT_TIMEOUT_MS, 'Tesseract');
+    const raw = await withTimeout(module.recognize(uri, lang, column), TESSERACT_TIMEOUT_MS, 'Tesseract');
     const text = typeof raw === 'string' ? raw.trim() : '';
     return { text: text || null, error: null };
   } catch (error) {
@@ -155,15 +155,19 @@ export async function readReceiptText(uri: string, preferArabic = false): Promis
     if (mlkit.text) attempts.push({ engine: 'mlkit', text: mlkit.text });
     return mlkit.text !== null && parseReceiptText(mlkit.text).total !== null;
   };
-  const takeTesseract = async () => {
-    tesseract = await readWithTesseract(uri, preferArabic ? 'ara+eng' : 'eng+ara');
-    if (tesseract.text) attempts.push({ engine: 'tesseract', text: tesseract.text });
-    return tesseract.text !== null && parseReceiptText(tesseract.text).total !== null;
+  const takeTesseract = async (column: boolean) => {
+    const result = await readWithTesseract(uri, preferArabic ? 'ara+eng' : 'eng+ara', column);
+    tesseract = { text: result.text ?? tesseract.text, error: result.error ?? tesseract.error };
+    if (result.text) attempts.push({ engine: 'tesseract', text: result.text });
+    return result.text !== null && parseReceiptText(result.text).total !== null;
   };
   // An Arabic receipt should get the Arabic-capable engine before any guess from the Latin model.
   if (preferArabic) {
-    if (!(await takeTesseract())) await takeMlKit();
-  } else if (!(await takeMlKit())) await takeTesseract();
+    if (!(await takeTesseract(true))) {
+      const read = !tesseract.error && await takeTesseract(false);
+      if (!read) await takeMlKit();
+    }
+  } else if (!(await takeMlKit()) && !(await takeTesseract(false)) && !tesseract.error) await takeTesseract(true);
   if (attempts.length) return { ok: true, attempts };
 
   const details = [mlkit.error, tesseract.error].filter((entry): entry is string => Boolean(entry));

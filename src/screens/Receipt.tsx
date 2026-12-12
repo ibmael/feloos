@@ -299,6 +299,24 @@ export function Receipt({ nav }: { nav: Nav }) {
           </Card>
         )}
 
+        {draft?.lines.length ? (
+          <Pressable onPress={() => setRawOpen((open) => !open)} style={styles.rawToggle}>
+            <MaterialCommunityIcons name={rawOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
+            <Text size={12} color={colors.muted} weight="medium">
+              {t('receiptRawText')}
+            </Text>
+          </Pressable>
+        ) : null}
+        {rawOpen && draft?.lines.length ? (
+          <Card tone="muted" style={{ gap: 2 }}>
+            {draft.lines.slice(0, 80).map((line, index) => (
+              <Text key={`${index}-${line}`} size={11} color={colors.inkSoft} align={layout.textAlign} selectable>
+                {line}
+              </Text>
+            ))}
+          </Card>
+        ) : null}
+
         <Card style={{ gap: spacing.md }}>
           <View style={{ gap: spacing.xs }}>
             <Text size={13} weight="medium" color={colors.muted} align={layout.textAlign}>
@@ -309,15 +327,16 @@ export function Receipt({ nav }: { nav: Nav }) {
               onChangeText={setAmount}
               keyboardType="decimal-pad"
               placeholder={t('receiptAmountPlaceholder')}
-              style={{ fontSize: 26, fontFamily: undefined }}
+              placeholderSize={16}
+              style={{ fontSize: 23, minHeight: 58 }}
             />
             <Text size={11} color={colors.faint} align={layout.textAlign}>
               {account ? `${CURRENCIES[account.currency].code} · ${account.name}` : ''}
               {engine ? ` · ${t(engine === 'tesseract' ? 'receiptEngineTesseract' : 'receiptEngineMlkit')}` : ''}
             </Text>
           </View>
-          <Field label={t('receiptMerchant')} value={merchant} onChangeText={setMerchant} placeholder={t('receiptMerchantPlaceholder')} />
-          <Field label={t('receiptDate')} value={date} onChangeText={setDate} placeholder={t('receiptDatePlaceholder')} hint={!dateValid ? t('receiptDateInvalid') : undefined} />
+          <Field label={t('receiptMerchant')} value={merchant} onChangeText={setMerchant} placeholder={t('receiptMerchantPlaceholder')} style={{height: 52, paddingVertical: 0, textAlignVertical: 'center'}} />
+          <Field label={t('receiptDate')} value={date} onChangeText={setDate} placeholder={t('receiptDatePlaceholder')} hint={!dateValid ? t('receiptDateInvalid') : undefined} style={{height: 52, paddingVertical: 0, textAlignVertical: 'center'}} />
         </Card>
 
         <View style={{ gap: spacing.sm }}>
@@ -367,24 +386,6 @@ export function Receipt({ nav }: { nav: Nav }) {
             })}
           </View>
         </View>
-
-        {draft?.lines.length ? (
-          <Pressable onPress={() => setRawOpen((open) => !open)} style={styles.rawToggle}>
-            <MaterialCommunityIcons name={rawOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
-            <Text size={12} color={colors.muted} weight="medium">
-              {t('receiptRawText')}
-            </Text>
-          </Pressable>
-        ) : null}
-        {rawOpen && draft?.lines.length ? (
-          <Card tone="muted" style={{ gap: 2 }}>
-            {draft.lines.slice(0, 14).map((line, index) => (
-              <Text key={`${index}-${line}`} size={11} color={colors.inkSoft}>
-                {line}
-              </Text>
-            ))}
-          </Card>
-        ) : null}
 
         <View style={{ gap: spacing.sm }}>
           <Button label={t('save')} icon="check" onPress={save} disabled={value === null || !account || !dateValid} />

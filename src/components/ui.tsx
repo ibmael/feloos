@@ -13,6 +13,7 @@ import {
   TextStyle,
   View,
   ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AnimatedBar, PressScale } from './motion';
@@ -395,31 +396,37 @@ export function Field({
   label,
   hint,
   style,
+  placeholderSize = 15,
   ...rest
-}: TextInputProps & { label?: string; hint?: string; style?: TextStyle }) {
+}: Omit<TextInputProps, 'style'> & { label?: string; hint?: string; style?: TextStyle; placeholderSize?: number }) {
   const layout = useLayout();
+  const { lang } = useStore();
+  const { fontScale } = useWindowDimensions();
+  const supplied = StyleSheet.flatten(style) ?? {};
+  const { lineHeight: _lineHeight, height: requestedHeight, minHeight: requestedMin, ...appearance } = supplied;
+  const enteredSize = appearance.fontSize ?? 15;
+  const size = rest.value || rest.defaultValue ? enteredSize : Math.min(enteredSize, placeholderSize);
+  // Cairo needs more room than the nominal font size. Let the native input use
+  // its own line metrics, and grow the box with the device text setting.
+  const lineRoom = Math.ceil(Math.max(size, enteredSize) * Math.max(fontScale, 1) * (lang === 'ar' ? 1.75 : 1.55));
+  const minimum = Math.max(48, typeof requestedHeight === 'number' ? requestedHeight : 0,
+    typeof requestedMin === 'number' ? requestedMin : 0, lineRoom + (rest.multiline ? 34 : 16));
+  const { fontFamily } = type(lang, 'regular', size);
   return (
     <View style={{ gap: 6 }}>
-      {label ? (
-        <Text size={13} weight="medium" color={colors.muted} align={layout.textAlign}>
-          {label}
-        </Text>
-      ) : null}
+      {label ? <Text size={13} weight="medium" color={colors.muted} align={layout.textAlign}>{label}</Text> : null}
       <TextInput
         {...rest}
         placeholderTextColor={colors.faint}
         style={[
-          styles.input,
-          type(useStore().lang, 'regular', 15),
-          { textAlign: layout.textAlign },
-          style,
+          styles.input, appearance,
+          { fontFamily, fontSize: size, includeFontPadding: true, minHeight: minimum,
+            ...(rest.multiline ? {} : { height: minimum }),
+            paddingVertical: rest.multiline ? 10 : 0,
+            textAlignVertical: rest.multiline ? 'top' : 'center', textAlign: layout.textAlign },
         ]}
       />
-      {hint ? (
-        <Text size={12} color={colors.faint} align={layout.textAlign}>
-          {hint}
-        </Text>
-      ) : null}
+      {hint ? <Text size={12} color={colors.faint} align={layout.textAlign}>{hint}</Text> : null}
     </View>
   );
 }
@@ -605,7 +612,6 @@ const styles = themedStyles(() => StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    height: 48,
     color: colors.ink,
   },
   segmented: {
