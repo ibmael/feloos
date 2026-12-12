@@ -43,6 +43,7 @@ export function Onboarding() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.top}>
         <View style={styles.progressRow}>
           {Array.from({ length: totalSteps }).map((_, index) => (
             <View
@@ -195,6 +196,8 @@ export function Onboarding() {
             </View>
           </View>
         ) : null}
+        </View>
+        </View>
 
           <View style={[styles.actions, { flexDirection: layout.row }]}>
             {step > 0 ? (
@@ -207,7 +210,6 @@ export function Onboarding() {
               icon={step === 3 ? 'arrow-right' : undefined}
             />
           </View>
-        </View>
       </ScrollView>
     </View>
   );
@@ -215,7 +217,7 @@ export function Onboarding() {
 
 const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  scroll: { paddingHorizontal: spacing.lg, gap: spacing.md, flexGrow: 1, justifyContent: 'center' },
+  scroll: { paddingHorizontal: spacing.lg, gap: spacing.md, flexGrow: 1, justifyContent: 'space-between' },
   progressRow: { flexDirection: 'row', gap: 6 },
   progressDot: { height: 4, borderRadius: 2 },
   logo: {
@@ -247,7 +249,8 @@ const styles = themedStyles(() => StyleSheet.create({
     justifyContent: 'center',
   },
   scrollView: { flex: 1, minHeight: 0 },
-  body: { flexGrow: 1, justifyContent: 'center', gap: spacing.lg },
+  top: { gap: spacing.md },
+  body: { gap: spacing.lg },
   actions: {
     gap: spacing.md,
     paddingTop: spacing.md,
