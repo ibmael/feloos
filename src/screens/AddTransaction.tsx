@@ -132,7 +132,8 @@ export function AddTransaction({ nav, capture, savedTxn }: { nav: Nav; capture?:
             }}
             keyboardType="decimal-pad"
             placeholder="0"
-            style={{ fontSize: 34, fontFamily: undefined, paddingVertical: spacing.sm }}
+            placeholderSize={17}
+            style={{ fontSize: 28, minHeight: 60 }}
           />
         </Card>
 
