@@ -13,7 +13,6 @@ export function Onboarding() {
   const [step, setStep] = useState(0);
   const [country, setCountry] = useState<CountryCode>(state.settings.country);
   const [name, setName] = useState('');
-  const [sample, setSample] = useState(true);
 
   const totalSteps = 4;
 
@@ -27,7 +26,6 @@ export function Onboarding() {
       lang,
       country,
       currency: currencyForCountry(country),
-      sample,
     });
   };
 
@@ -167,24 +165,6 @@ export function Onboarding() {
                 {t('obReadySub')}
               </Text>
             </View>
-            <Card>
-              <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text weight="semibold" size={14} align={layout.textAlign}>
-                    {t('obSample')}
-                  </Text>
-                  <Text size={12} color={colors.muted} align={layout.textAlign}>
-                    {t('obSampleHint')}
-                  </Text>
-                </View>
-                <Switch
-                  value={sample}
-                  onValueChange={setSample}
-                  trackColor={{ false: colors.border, true: colors.primary }}
-                  thumbColor={colors.white}
-                />
-              </View>
-            </Card>
             <View style={{ gap: spacing.md }}>
               {[
                 { icon: 'microphone-outline' as const, label: t('voiceEntry') },

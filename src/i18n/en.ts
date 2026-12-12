@@ -289,6 +289,9 @@ export const en = {
   receiptDate: 'Date',
   receiptRawText: 'What it read',
   receiptScanAgain: 'Scan another',
+  receiptCameraHint: 'Keep the whole receipt inside the frame',
+  receiptEngineMlkit: 'read with ML Kit',
+  receiptEngineTesseract: 'read with Tesseract',
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;

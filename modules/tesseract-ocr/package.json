@@ -1,0 +1,7 @@
+{
+  "name": "tesseract-ocr",
+  "version": "1.0.0",
+  "description": "On-device Tesseract OCR for Feloos (Arabic + English traineddata).",
+  "main": "index.ts",
+  "private": true
+}

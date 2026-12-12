@@ -165,34 +165,3 @@ export function parseReceiptText(raw: string): ReceiptDraft {
     lines,
   };
 }
-
-/** Two sample receipts used by the browser demo, where ML Kit cannot run. */
-export const SAMPLE_RECEIPT_EN = `CARREFOUR MAADI
-CITY CENTRE, CAIRO
-TEL 02 2524 0000
-INVOICE 88213
-12/12/2026 14:32
-BANANAS 1KG        24.50
-MILK 2L            38.00
-CHICKEN 1.2KG     142.75
-BREAD               9.00
-SUBTOTAL          214.25
-VAT 14%            29.99
-TOTAL             244.24
-CASH              300.00
-CHANGE             55.76
-THANK YOU FOR SHOPPING`;
-
-export const SAMPLE_RECEIPT_AR = `مطعم أبو طارق
-شارع الجيش - دمنهور
-هاتف 045 3311223
-فاتورة رقم 1042
-12/12/2026 21:14
-كشري كبير         45.00
-فراخ مشوية        180.00
-سلطة              25.00
-مياه               10.00
-المجموع           260.00
-ضريبة 14%          36.40
-الإجمالي          296.40
-شكراً لزيارتكم`;
