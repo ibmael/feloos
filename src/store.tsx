@@ -24,12 +24,12 @@ import type {
   TxnKind,
   TxnSource,
 } from './types';
-import type { CategoryId } from './lib/categories';
+import { detectCategory, type CategoryId } from './lib/categories';
 import { currencyForCountry, formatMoney, formatNumber, type CountryCode, type CurrencyCode } from './lib/money';
+import { matchNewDraft } from './lib/captureDedup';
 import { isoDate, monthKey } from './lib/dates';
 import { budgetUsage, toBase } from './lib/selectors';
-import { parseNotification, captureKey } from './lib/notificationParse';
-import { drainNotifications, captureAvailable, captureEnabled, openCaptureSettings } from 'notification-capture';
+import { acknowledgePayments, clearPayments, peekPayments, captureAvailable, captureEnabled, openCaptureSettings } from 'notification-capture';
 
 const STORAGE_KEY = 'feloos.state.v1';
 
@@ -82,10 +82,9 @@ interface StoreValue {
     updateHousehold: (patch: Partial<Household>) => void;
     addMember: (name: string) => void;
     removeMember: (id: string) => void;
-    syncCaptures: () => number;
-    acceptCapture: (id: string) => void;
+    syncCaptures: () => void;
+    acceptCapture: (id: string, input: NewTxnInput) => void;
     ignoreCapture: (id: string) => void;
-    clearCaptures: () => void;
     captureStatus: () => { available: boolean; enabled: boolean };
     openCaptureSettings: () => void;
     eraseAll: () => void;
@@ -133,7 +132,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               ...base,
               ...parsed,
               settings: { ...base.settings, ...parsed.settings },
-              captures: Array.isArray(parsed.captures) ? parsed.captures : [],
+              captures: Array.isArray(parsed.captures) ? parsed.captures.filter((item) => /^[a-f0-9]{64}$/.test(item?.id)) : [],
+              captureSeen: Array.isArray(parsed.captureSeen) ? parsed.captureSeen : [],
+              captureSignatures: Array.isArray(parsed.captureSignatures) ? parsed.captureSignatures : [],
               alertsSeen: Array.isArray(parsed.alertsSeen) ? parsed.alertsSeen : [],
             });
           }
@@ -153,7 +154,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+        .then(() => { if (state.captureSeen.length) acknowledgePayments(state.captureSeen); })
+        .catch(() => undefined);
     }, 200);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -401,70 +404,60 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  /** Reads every notification captured since the last sync and keeps the ones
-   *  that parse as a payment, skipping anything already seen. */
   const syncCaptures = useCallback(() => {
-    const incoming = drainNotifications();
-    if (!incoming.length) return 0;
-    let added = 0;
+    const incoming = peekPayments();
+    if (!incoming.length) return;
     setState((prev) => {
-      const known = new Set(prev.captures.map((item) => item.id));
-      const keys = new Set(prev.captures.map((item) => item.id.split('#')[0]));
+      const seen = new Set([...prev.captureSeen, ...prev.captures.map((item) => item.id)]);
       const next: Capture[] = [];
-      for (const notification of incoming) {
-        const draft = parseNotification(notification);
-        if (!draft) continue;
-        const key = captureKey(draft);
-        if (keys.has(key)) continue;
-        const id = `${key}#${notification.postedAt}`;
-        if (known.has(id)) continue;
-        keys.add(key);
-        known.add(id);
-        next.push({ ...draft, id, status: 'pending' });
+      let captureSignatures = prev.captureSignatures.filter((item) => Date.now() - item.postedAt < 24 * 60 * 60_000);
+      const addedIds: string[] = [];
+      for (const draft of incoming) {
+        if (seen.has(draft.id)) continue;
+        seen.add(draft.id);
+        addedIds.push(draft.id);
+        const match = matchNewDraft(draft, captureSignatures);
+        captureSignatures = match.recent;
+        if (match.duplicate) continue;
+        next.push({ ...draft, category: draft.kind === 'income' ? 'salary' : detectCategory(draft.merchant ?? '') ?? 'other' });
       }
-      if (!next.length) return prev;
-      added = next.length;
-      return { ...prev, captures: [...next, ...prev.captures].slice(0, 200) };
-    });
-    return added;
-  }, []);
-
-  const acceptCapture = useCallback((id: string) => {
-    setState((prev) => {
-      const capture = prev.captures.find((item) => item.id === id);
-      if (!capture || capture.status !== 'pending') return prev;
-      const account = prev.accounts.find((entry) => entry.currency === (capture.currency ?? prev.settings.currency)) ?? prev.accounts[0];
-      const txn: Txn = {
-        id: `txn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        amount: capture.amount,
-        currency: capture.currency ?? prev.settings.currency,
-        kind: capture.kind,
-        category: capture.category,
-        accountId: account?.id ?? '',
-        note: capture.source,
-        merchant: capture.merchant ?? undefined,
-        date: isoDate(new Date(capture.postedAt)),
-        createdAt: Date.now(),
-        source: 'notification',
-        household: false,
-      };
+      if (!addedIds.length) return prev;
       return {
         ...prev,
-        txns: [txn, ...prev.txns],
-        captures: prev.captures.map((item) => (item.id === id ? { ...item, status: 'added' as const } : item)),
+        captures: [...next.reverse(), ...prev.captures].slice(0, 200),
+        captureSeen: [...prev.captureSeen, ...addedIds].slice(-1000),
+        captureSignatures,
       };
+    });
+  }, []);
+
+  const acceptCapture = useCallback((id: string, input: NewTxnInput) => {
+    const txnId = uid('txn');
+    const createdAt = Date.now();
+    setState((prev) => {
+      const capture = prev.captures.find((item) => item.id === id);
+      const account = prev.accounts.find((entry) => entry.id === input.accountId);
+      if (!capture || !account || !input.currency || !Number.isFinite(input.amount) || input.amount <= 0) return prev;
+      const txn: Txn = {
+        id: txnId,
+        amount: input.amount,
+        currency: input.currency,
+        kind: input.kind ?? capture.kind,
+        category: input.category,
+        accountId: account.id,
+        note: input.note ?? '',
+        merchant: input.merchant?.trim() || undefined,
+        date: isoDate(new Date(capture.postedAt)),
+        createdAt,
+        source: capture.channel,
+        household: false,
+      };
+      return { ...prev, txns: [txn, ...prev.txns], captures: prev.captures.filter((item) => item.id !== id) };
     });
   }, []);
 
   const ignoreCapture = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      captures: prev.captures.map((item) => (item.id === id ? { ...item, status: 'ignored' as const } : item)),
-    }));
-  }, []);
-
-  const clearCaptures = useCallback(() => {
-    setState((prev) => ({ ...prev, captures: prev.captures.filter((item) => item.status === 'pending') }));
+    setState((prev) => ({ ...prev, captures: prev.captures.filter((item) => item.id !== id) }));
   }, []);
 
   const captureStatus = useCallback(() => ({ available: captureAvailable(), enabled: captureEnabled() }), []);
@@ -474,6 +467,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const eraseAll = useCallback(() => {
+    clearPayments();
     setState((prev) => ({
       ...createSeedState({
         name: prev.settings.name,
@@ -501,7 +495,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         syncCaptures,
         acceptCapture,
         ignoreCapture,
-        clearCaptures,
         captureStatus,
         openCaptureSettings: openCaptureSettingsAction,
         completeOnboarding,
@@ -533,7 +526,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar, setTheme,
       addTxn, removeTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
       addAccount, removeAccount, updateHousehold, addMember, removeMember, eraseAll,
-      showToast, dismissToast,
+      showToast, dismissToast, syncCaptures, acceptCapture, ignoreCapture, captureStatus, openCaptureSettingsAction,
     ]
   );
 

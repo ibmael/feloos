@@ -2,29 +2,31 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import { Card, Field, Text, useLayout } from '../components/ui';
+import { Card, Chip, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { CATEGORIES, categoryColor, categoryIcon, categoryTint, SPEND_CATEGORIES, INCOME_CATEGORIES, type CategoryId } from '../lib/categories';
 import { parseExpenseSentence } from '../lib/parseExpense';
-import { CURRENCIES } from '../lib/money';
+import { CURRENCIES, parseAmount, type CurrencyCode } from '../lib/money';
+import type { Capture } from '../types';
 import type { Nav } from '../nav';
 
-export function AddTransaction({ nav }: { nav: Nav }) {
+export function AddTransaction({ nav, capture }: { nav: Nav; capture?: Capture }) {
   const { state, t, lang, actions } = useStore();
   const layout = useLayout();
-  const [kind, setKind] = useState<'expense' | 'income' | 'withdrawal'>('expense');
-  const [digits, setDigits] = useState('');
-  const [category, setCategory] = useState<CategoryId>('food');
-  const [accountId, setAccountId] = useState(state.accounts[0]?.id ?? '');
-  const [note, setNote] = useState('');
-  const [merchant, setMerchant] = useState('');
+  const [kind, setKind] = useState<'expense' | 'income' | 'withdrawal'>(capture?.kind ?? 'expense');
+  const [digits, setDigits] = useState(capture ? String(capture.amount) : '');
+  const [captureCurrency, setCaptureCurrency] = useState<CurrencyCode | undefined>(capture?.currency);
+  const [category, setCategory] = useState<CategoryId>(capture?.category ?? 'food');
+  const [accountId, setAccountId] = useState((capture ? state.accounts.find((a) => a.currency === capture.currency) : state.accounts[0])?.id ?? '');
+  const [note, setNote] = useState(capture?.source ?? '');
+  const [merchant, setMerchant] = useState(capture?.merchant ?? '');
   const [quick, setQuick] = useState('');
   const [parsedHint, setParsedHint] = useState<string | null>(null);
 
-  const amount = Number(digits || '0');
+  const amount = /^[0-9٠-٩۰-۹]+(?:[.,٫][0-9٠-٩۰-۹]{1,2})?$/.test(digits) ? parseAmount(digits.replace(',', '.')) ?? 0 : 0;
   const isWithdrawal = kind === 'withdrawal';
   const categories = kind === 'expense' ? SPEND_CATEGORIES : INCOME_CATEGORIES;
-  const account = state.accounts.find((a) => a.id === accountId) ?? state.accounts[0];
+  const account = state.accounts.find((a) => a.id === accountId) ?? (capture ? undefined : state.accounts[0]);
 
   const readQuick = () => {
     if (!quick.trim()) return;
@@ -43,20 +45,24 @@ export function AddTransaction({ nav }: { nav: Nav }) {
 
   const save = () => {
     if (!amount || !account) return;
-    actions.addTxn({
+    const input = {
       amount,
-      currency: account.currency,
+      currency: captureCurrency ?? account.currency,
       kind,
-      category: kind === 'withdrawal' ? 'other' : category,
+      category: kind === 'withdrawal' ? 'other' as const : category,
       accountId: account.id,
       note,
-      merchant: merchant || note || undefined,
-      source: quick.trim() ? 'voice' : 'manual',
-    });
+      merchant: merchant || (!capture ? note : '') || undefined,
+      source: quick.trim() ? 'voice' as const : 'manual' as const,
+    };
+    if (capture) {
+      actions.acceptCapture(capture.id, input);
+      actions.showToast({ tone: 'info', title: t('captureAddedToast') });
+    } else actions.addTxn(input);
     nav.back();
   };
 
-  const disabled = amount <= 0;
+  const disabled = !Number.isFinite(amount) || amount <= 0 || amount >= 100_000_000 || !account;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
@@ -65,7 +71,7 @@ export function AddTransaction({ nav }: { nav: Nav }) {
           <MaterialCommunityIcons name="close" size={20} color={colors.ink} />
         </Pressable>
         <Text weight="semibold" size={16} style={{ flex: 1 }} align="center">
-          {kind === 'expense' ? t('addExpenseTitle') : kind === 'income' ? t('addIncomeTitle') : t('addWithdrawalTitle')}
+          {capture ? t('captureReview') : kind === 'expense' ? t('addExpenseTitle') : kind === 'income' ? t('addIncomeTitle') : t('addWithdrawalTitle')}
         </Text>
         <Pressable
           onPress={disabled ? undefined : save}
@@ -103,13 +109,13 @@ export function AddTransaction({ nav }: { nav: Nav }) {
 
         <Card style={{ gap: spacing.sm }}>
           <Text size={12} color={colors.muted} align={layout.textAlign}>
-            {account ? `${CURRENCIES[account.currency].code} · ${account.name}` : ''}
+            {captureCurrency ? captureCurrency : account ? `${CURRENCIES[account.currency].code} · ${account.name}` : ''}
           </Text>
           <Field
             value={digits}
             onChangeText={(next) => {
               setParsedHint(null);
-              const clean = next.replace(/[^0-9.]/g, '');
+              const clean = next.replace(/[^0-9٠-٩۰-۹.,٫]/g, '');
               setDigits(clean);
             }}
             keyboardType="decimal-pad"
@@ -118,6 +124,16 @@ export function AddTransaction({ nav }: { nav: Nav }) {
           />
         </Card>
 
+        {capture ? (
+          <>
+            <View style={{ flexDirection: layout.row, gap: spacing.sm, flexWrap: 'wrap' }}>
+              {(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => (
+                <Chip key={code} label={code} active={captureCurrency === code} onPress={() => setCaptureCurrency(code)} />
+              ))}
+            </View>
+            <Field label={t('captureMerchant')} value={merchant} onChangeText={setMerchant} />
+          </>
+        ) : (
         <Card style={{ gap: spacing.md }}>
           <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
             <MaterialCommunityIcons name="lightning-bolt-outline" size={18} color={colors.primary} />
@@ -145,6 +161,7 @@ export function AddTransaction({ nav }: { nav: Nav }) {
             </Text>
           ) : null}
         </Card>
+        )}
 
         {isWithdrawal ? (
           <Card tone="muted">

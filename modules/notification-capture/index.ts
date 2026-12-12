@@ -1,87 +1,47 @@
 import { requireNativeModule } from 'expo';
 
-export interface RawNotification {
+export interface PaymentDraft {
   id: string;
-  package: string;
-  title: string;
-  text: string;
   postedAt: number;
+  channel: 'sms' | 'notification';
+  amount: number;
+  currency: 'EGP' | 'SAR' | 'AED' | 'EUR';
+  kind: 'expense' | 'income';
+  merchant: string | null;
+  source: string;
+  card: string | null;
 }
-
 interface NativeNotificationCapture {
   isEnabled(): boolean;
   openSettings(): void;
-  drain(): string;
   peek(): string;
+  acknowledge(ids: string[]): void;
   clear(): void;
 }
-
-function loadNative(): NativeNotificationCapture | null {
-  try {
-    return requireNativeModule('NotificationCapture') as NativeNotificationCapture;
-  } catch {
-    return null;
-  }
+function load(): NativeNotificationCapture | null {
+  try { return requireNativeModule('NotificationCapture'); } catch { return null; }
 }
-
-/** True when this build can read notifications at all (Android only). */
-export function captureAvailable(): boolean {
-  return loadNative() !== null;
+export function captureAvailable() { return load() !== null; }
+export function captureEnabled() {
+  try { return load()?.isEnabled() ?? false; } catch { return false; }
 }
-
-/** True when the user has granted notification access in Android settings. */
-export function captureEnabled(): boolean {
-  const native = loadNative();
-  if (!native) return false;
-  try {
-    return native.isEnabled();
-  } catch {
-    return false;
-  }
+export function openCaptureSettings() {
+  try { load()?.openSettings(); } catch { /* Manual entry remains available. */ }
 }
-
-/** Opens the exact Android screen where notification access is granted. */
-export function openCaptureSettings(): boolean {
-  const native = loadNative();
-  if (!native) return false;
+export function peekPayments(): PaymentDraft[] {
   try {
-    native.openSettings();
-    return true;
-  } catch {
-    return false;
-  }
+    const items: unknown = JSON.parse(load()?.peek() ?? '[]');
+    if (!Array.isArray(items)) return [];
+    return items.filter((d): d is PaymentDraft => Boolean(d && typeof d === 'object' && /^[0-9a-f]{64}$/.test(d.id)
+      && Number.isFinite(d.amount) && d.amount > 0 && Number.isFinite(d.postedAt)
+      && ['EGP','SAR','AED','EUR'].includes(d.currency) && ['income','expense'].includes(d.kind)
+      && ['sms','notification'].includes(d.channel) && typeof d.source === 'string' && (d.merchant === null || typeof d.merchant === 'string')
+      && (d.card === null || typeof d.card === 'string')));
+  } catch { return []; }
 }
-
-function parseList(raw: string): RawNotification[] {
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is RawNotification =>
-        Boolean(item) && typeof item.package === 'string' && typeof item.text === 'string' && typeof item.postedAt === 'number'
-    );
-  } catch {
-    return [];
-  }
+export function acknowledgePayments(ids: string[]) {
+  try { load()?.acknowledge(ids); } catch { /* The queue is safe to retry. */ }
 }
-
-/** Everything captured since the last drain, newest last. */
-export function drainNotifications(): RawNotification[] {
-  const native = loadNative();
-  if (!native) return [];
-  try {
-    return parseList(native.drain());
-  } catch {
-    return [];
-  }
-}
-
-export function peekNotifications(): RawNotification[] {
-  const native = loadNative();
-  if (!native) return [];
-  try {
-    return parseList(native.peek());
-  } catch {
-    return [];
-  }
+export function clearPayments() {
+  try { load()?.clear(); } catch { /* No active Android listener. */ }
 }

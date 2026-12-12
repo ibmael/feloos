@@ -4,50 +4,45 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * A small ring buffer of the notifications we have seen, kept in shared
- * preferences so the app can pick them up even if it was closed when they
- * arrived. Capped so it can never grow without limit.
- */
-object NotificationStore {
+/** Bounded local queue of payment fields only. Raw notifications never enter it. */
+internal object NotificationStore {
   private const val PREFS = "feloos_notification_capture"
-  private const val KEY = "pending"
-  private const val MAX_ITEMS = 300
+  private const val KEY = "payment_drafts_v2"
+  private const val MAX_ITEMS = 200
+
+  private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+  private fun read(context: Context) = JSONArray(prefs(context).getString(KEY, "[]") ?: "[]")
 
   @Synchronized
-  fun append(context: Context, pkg: String, title: String, text: String, postedAt: Long) {
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val items = JSONArray(prefs.getString(KEY, "[]") ?: "[]")
-    val item = JSONObject()
-      .put("id", "$pkg:$postedAt")
-      .put("package", pkg)
-      .put("title", title)
-      .put("text", text)
-      .put("postedAt", postedAt)
-    items.put(item)
+  fun append(context: Context, id: String, postedAt: Long, channel: String, match: PaymentNotification.Match) {
+    val items = read(context)
+    if ((0 until items.length()).any { items.getJSONObject(it).optString("id") == id }) return
+    items.put(JSONObject().put("id", id).put("postedAt", postedAt)
+      .put("channel", channel).put("amount", match.amount).put("currency", match.currency).put("kind", match.kind)
+      .put("merchant", match.merchant ?: JSONObject.NULL).put("source", match.source)
+      .put("card", match.card ?: JSONObject.NULL))
     val trimmed = JSONArray()
-    val start = maxOf(0, items.length() - MAX_ITEMS)
-    for (index in start until items.length()) trimmed.put(items.get(index))
-    prefs.edit().putString(KEY, trimmed.toString()).apply()
+    for (index in maxOf(0, items.length() - MAX_ITEMS) until items.length()) trimmed.put(items.get(index))
+    prefs(context).edit().remove("pending").putString(KEY, trimmed.toString()).apply()
   }
 
   @Synchronized
-  fun peek(context: Context): String {
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    return prefs.getString(KEY, "[]") ?: "[]"
-  }
+  fun peek(context: Context): String = read(context).toString()
 
   @Synchronized
-  fun drain(context: Context): String {
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val value = prefs.getString(KEY, "[]") ?: "[]"
-    prefs.edit().putString(KEY, "[]").apply()
-    return value
+  fun acknowledge(context: Context, ids: List<String>) {
+    val items = read(context)
+    val seen = ids.toHashSet()
+    val next = JSONArray()
+    for (index in 0 until items.length()) {
+      val item = items.getJSONObject(index)
+      if (item.optString("id") !in seen) next.put(item)
+    }
+    prefs(context).edit().remove("pending").putString(KEY, next.toString()).apply()
   }
 
   @Synchronized
   fun clear(context: Context) {
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    prefs.edit().putString(KEY, "[]").apply()
+    prefs(context).edit().remove("pending").remove(KEY).apply()
   }
 }
