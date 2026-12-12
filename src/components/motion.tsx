@@ -1,24 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withSpring,
-  withTiming,
-  type WithTimingConfig,
-} from 'react-native-reanimated';
+import { AccessibilityInfo, Animated, Easing, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 
 /**
- * Light motion for Feloos. Everything here is short (under 250 ms), never
- * bounces on data, and switches itself off when the system asks for reduced
- * motion.
+ * Light motion for Feloos, built on React Native's own Animated API.
+ *
+ * Deliberately no third-party animation runtime: a screen must never depend on
+ * an animation to become visible. Opacity only ever moves between 0.9 and 1, and
+ * the movement is a transform, so if an animation is skipped for any reason the
+ * content is still on screen and readable.
+ *
+ * Everything is short (under 250 ms), never bounces on data, and switches itself
+ * off when the system asks for reduced motion.
  */
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-const FAST: WithTimingConfig = { duration: 200, easing: Easing.out(Easing.cubic) };
 
 let reduceMotion = false;
 AccessibilityInfo.isReduceMotionEnabled()
@@ -34,7 +27,7 @@ export function motionAllowed(): boolean {
   return !reduceMotion;
 }
 
-/** Fade and a small rise as an element mounts. Use `delay` to stagger a list. */
+/** Small rise and a hint of fade as an element mounts. Safe if it never runs. */
 export function FadeIn({
   children,
   delay = 0,
@@ -46,23 +39,40 @@ export function FadeIn({
   offset?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const progress = useSharedValue(reduceMotion ? 1 : 0);
+  const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (reduceMotion) {
-      progress.value = 1;
+    if (!motionAllowed()) {
+      progress.setValue(1);
       return;
     }
-    progress.value = withDelay(delay, withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) }));
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 200,
+      delay,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    // Belt and braces: whatever happens to the animation, the content ends up
+    // fully visible.
+    const safety = setTimeout(() => progress.setValue(1), 600);
+    return () => {
+      clearTimeout(safety);
+      animation.stop();
+    };
   }, [progress, delay]);
 
-  const animated = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [{ translateY: (1 - progress.value) * offset }],
-  }));
-
   return (
-    <Animated.View style={[animated, style]}>
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }),
+          transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [offset, 0] }) }],
+        },
+      ]}
+    >
       {children}
     </Animated.View>
   );
@@ -84,25 +94,29 @@ export function PressScale({
   scaleTo?: number;
   accessibilityLabel?: string;
 }) {
-  const scale = useSharedValue(1);
-  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const scale = useRef(new Animated.Value(1)).current;
+  const spring = (toValue: number) =>
+    Animated.spring(scale, {
+      toValue,
+      useNativeDriver: true,
+      damping: 26,
+      stiffness: 420,
+      mass: 0.5,
+    }).start();
   return (
-    <AnimatedPressable
+    <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
       onPressIn={() => {
-        if (!motionAllowed()) return;
-        scale.value = withSpring(scaleTo, { damping: 26, stiffness: 420, mass: 0.5 });
+        if (motionAllowed()) spring(scaleTo);
       }}
       onPressOut={() => {
-        if (!motionAllowed()) return;
-        scale.value = withSpring(1, { damping: 26, stiffness: 420, mass: 0.5 });
+        if (motionAllowed()) spring(1);
       }}
-      style={[style, animated]}
     >
-      {children}
-    </AnimatedPressable>
+      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
+    </Pressable>
   );
 }
 
@@ -118,7 +132,7 @@ export function CountUp({
 }) {
   const [shown, setShown] = useState(value);
   const from = useRef(value);
-  const raf = useRef<number | null>(null);
+  const frame = useRef<number | null>(null);
 
   useEffect(() => {
     if (!motionAllowed()) {
@@ -133,12 +147,12 @@ export function CountUp({
       const t = Math.min(1, (Date.now() - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
       setShown(initial + (value - initial) * eased);
-      if (t < 1) raf.current = requestAnimationFrame(step);
+      if (t < 1) frame.current = requestAnimationFrame(step);
       else from.current = value;
     };
-    raf.current = requestAnimationFrame(step);
+    frame.current = requestAnimationFrame(step);
     return () => {
-      if (raf.current) cancelAnimationFrame(raf.current);
+      if (frame.current) cancelAnimationFrame(frame.current);
       from.current = value;
     };
   }, [value]);
@@ -146,7 +160,7 @@ export function CountUp({
   return <Animated.Text style={textStyle}>{format(shown)}</Animated.Text>;
 }
 
-/** Fills a bar to its share instead of snapping. */
+/** Fills a bar to its share instead of snapping. Driven on the JS thread. */
 export function AnimatedBar({
   value,
   color,
@@ -158,22 +172,33 @@ export function AnimatedBar({
   height?: number;
   track?: string;
 }) {
-  const progress = useSharedValue(0);
+  const target = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+  const [shown, setShown] = useState(motionAllowed() ? 0 : target);
+  const frame = useRef<number | null>(null);
 
   useEffect(() => {
-    const target = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
     if (!motionAllowed()) {
-      progress.value = target;
+      setShown(target);
       return;
     }
-    progress.value = withTiming(target, FAST);
-  }, [value, progress]);
-
-  const animated = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
+    const start = Date.now();
+    const initial = shown;
+    const step = () => {
+      const t = Math.min(1, (Date.now() - start) / 200);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setShown(initial + (target - initial) * eased);
+      if (t < 1) frame.current = requestAnimationFrame(step);
+    };
+    frame.current = requestAnimationFrame(step);
+    return () => {
+      if (frame.current) cancelAnimationFrame(frame.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target]);
 
   return (
     <View style={{ height, borderRadius: height / 2, backgroundColor: track, overflow: 'hidden' }}>
-      <Animated.View style={[{ height, borderRadius: height / 2, backgroundColor: color }, animated]} />
+      <View style={{ height, width: `${Math.max(0, Math.min(1, shown)) * 100}%`, borderRadius: height / 2, backgroundColor: color }} />
     </View>
   );
 }
