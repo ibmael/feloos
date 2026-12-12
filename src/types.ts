@@ -1,0 +1,92 @@
+import type { CurrencyCode } from './lib/money';
+import type { CategoryId } from './lib/categories';
+import type { Lang } from './i18n';
+
+export type AccountKind = 'bank' | 'wallet' | 'cash' | 'card';
+export type TxnSource = 'manual' | 'voice' | 'sms' | 'notification' | 'sample' | 'receipt';
+/**
+ * `withdrawal` is cash taken out of a bank account: money that moved, not money
+ * spent, so it is reported next to spending instead of inside it.
+ */
+export type TxnKind = 'expense' | 'income' | 'withdrawal';
+
+export interface Account {
+  id: string;
+  name: string;
+  kind: AccountKind;
+  currency: CurrencyCode;
+  opening: number;
+  color: string;
+}
+
+export interface Txn {
+  id: string;
+  amount: number;
+  currency: CurrencyCode;
+  kind: TxnKind;
+  category: CategoryId;
+  accountId: string;
+  note: string;
+  merchant?: string;
+  /** yyyy-mm-dd */
+  date: string;
+  source: TxnSource;
+  createdAt: number;
+  household?: boolean;
+}
+
+export interface Budget {
+  id: string;
+  category: CategoryId;
+  amount: number;
+  currency: CurrencyCode;
+  alertAt: number;
+}
+
+export interface Goal {
+  id: string;
+  name: string;
+  emoji: string;
+  target: number;
+  saved: number;
+  currency: CurrencyCode;
+  deadline?: string;
+}
+
+export interface Member {
+  id: string;
+  name: string;
+  share: number;
+}
+
+export interface Household {
+  enabled: boolean;
+  name: string;
+  budget: number;
+  currency: CurrencyCode;
+  members: Member[];
+}
+
+export interface Settings {
+  lang: Lang;
+  country: 'EG' | 'SA' | 'AE' | 'DE';
+  currency: CurrencyCode;
+  name: string;
+  budgetAlerts: boolean;
+  alertAt: number;
+  onboarded: boolean;
+  /** Data URI of the chosen profile photo, stored on the device only. */
+  avatar?: string;
+}
+
+export interface AppState {
+  version: 1;
+  settings: Settings;
+  accounts: Account[];
+  txns: Txn[];
+  budgets: Budget[];
+  goals: Goal[];
+  household: Household;
+  /** Budget alert keys already shown, so a warning fires once per period. */
+  alertsSeen: string[];
+}

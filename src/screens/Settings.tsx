@@ -1,0 +1,314 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { colors, radius, spacing } from '../theme';
+import { Avatar, Button, Card, CountryBadge, Header, Screen, Sheet, Text, useLayout, type IconName } from '../components/ui';
+import { pickAvatar } from '../lib/avatar';
+import { useStore } from '../store';
+import { CURRENCIES, COUNTRIES, CURRENCY_CODES, type CountryCode, type CurrencyCode } from '../lib/money';
+import type { Nav } from '../nav';
+import type { Lang } from '../i18n';
+
+export function Settings({ nav }: { nav: Nav }) {
+  const { state, t, lang, actions } = useStore();
+  const layout = useLayout();
+  const [langSheet, setLangSheet] = useState(false);
+  const [countrySheet, setCountrySheet] = useState(false);
+  const [exportSheet, setExportSheet] = useState(false);
+  const [eraseSheet, setEraseSheet] = useState(false);
+
+  const settings = state.settings;
+
+  const SettingsRow = ({
+    icon,
+    label,
+    value,
+    onPress,
+    tone,
+  }: {
+    icon: IconName;
+    label: string;
+    value?: string;
+    onPress?: () => void;
+    tone?: 'default' | 'danger';
+  }) => (
+    <Pressable onPress={onPress} style={[styles.row, { flexDirection: layout.row }]}>
+      <View style={[styles.rowIcon, tone === 'danger' && { backgroundColor: colors.dangerSoft }]}>
+        <MaterialCommunityIcons name={icon} size={17} color={tone === 'danger' ? colors.danger : colors.primary} />
+      </View>
+      <Text size={14} weight="medium" color={tone === 'danger' ? colors.danger : colors.ink} style={{ flex: 1 }} align={layout.textAlign}>
+        {label}
+      </Text>
+      {value ? (
+        <Text size={12} color={colors.muted}>
+          {value}
+        </Text>
+      ) : null}
+      {onPress ? (
+        <MaterialCommunityIcons name={layout.isRTL ? 'chevron-left' : 'chevron-right'} size={18} color={colors.faint} />
+      ) : null}
+    </Pressable>
+  );
+
+  const exportJson = JSON.stringify(
+    { exportedAt: new Date().toISOString(), settings, accounts: state.accounts, txns: state.txns, budgets: state.budgets, goals: state.goals, household: state.household },
+    null,
+    2
+  );
+
+  return (
+    <Screen>
+      <Header title={t('settingsTitle')} subtitle={`${state.settings.name} · ${t('plan')}`} large />
+
+      <Card style={{ gap: spacing.md }}>
+        <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
+          <Avatar uri={settings.avatar} name={settings.name} size={56} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text weight="semibold" size={16} align={layout.textAlign}>
+              {settings.name || t('you')}
+            </Text>
+            <Text size={12} color={colors.muted} align={layout.textAlign}>
+              {t('plan')} · {settings.currency}
+            </Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: layout.row, gap: spacing.sm }}>
+          <Button
+            label={settings.avatar ? t('changePhoto') : t('addPhoto')}
+            icon="camera-outline"
+            variant="soft"
+            onPress={async () => {
+              const uri = await pickAvatar();
+              if (uri) actions.setAvatar(uri);
+            }}
+            style={{ flex: 1 }}
+          />
+          {settings.avatar ? (
+            <Button label={t('removePhoto')} icon="trash-can-outline" variant="ghost" onPress={() => actions.setAvatar(null)} />
+          ) : null}
+        </View>
+      </Card>
+
+      <Text size={12} weight="semibold" color={colors.faint} align={layout.textAlign} style={styles.sectionLabel}>
+        {t('sectionGeneral')}
+      </Text>
+      <Card padded={false} style={{ overflow: 'hidden' }}>
+        <SettingsRow
+          icon="translate"
+          label={t('chooseLanguage')}
+          value={lang === 'ar' ? 'العربية' : 'English'}
+          onPress={() => setLangSheet(true)}
+        />
+        <View style={styles.divider} />
+        <SettingsRow
+          icon="earth"
+          label={t('country')}
+          value={t(`country.${settings.country}` as 'country.EG')}
+          onPress={() => setCountrySheet(true)}
+        />
+        <View style={styles.divider} />
+        <SettingsRow
+          icon="currency-usd"
+          label={t('chooseCurrency')}
+          value={settings.currency}
+          onPress={() => setCountrySheet(true)}
+        />
+      </Card>
+
+      <Text size={12} weight="semibold" color={colors.faint} align={layout.textAlign} style={styles.sectionLabel}>
+        {t('sectionMoney')}
+      </Text>
+      <Card padded={false} style={{ overflow: 'hidden' }}>
+        <SettingsRow icon="wallet-outline" label={t('accountsTitle')} onPress={() => nav.go('accounts')} />
+        <View style={styles.divider} />
+        <SettingsRow icon="home-heart" label={t('householdTitle')} onPress={() => nav.go('household')} />
+        <View style={styles.divider} />
+        <SettingsRow icon="target" label={t('goalsTitle')} onPress={() => nav.go('goals')} />
+        <View style={styles.divider} />
+        <SettingsRow icon="wallet" label={t('budgetsTitle')} onPress={() => nav.go('budgets')} />
+      </Card>
+
+      <Text size={12} weight="semibold" color={colors.faint} align={layout.textAlign} style={styles.sectionLabel}>
+        {t('budgetAlerts')}
+      </Text>
+      <Card style={{ gap: spacing.md }}>
+        <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <Text size={14} weight="medium" align={layout.textAlign}>
+              {t('budgetAlerts')}
+            </Text>
+            <Text size={11} color={colors.muted} align={layout.textAlign}>
+              {t('budgetAlertsHint')}
+            </Text>
+          </View>
+          <Switch
+            value={settings.budgetAlerts}
+            onValueChange={(value) => actions.updateSettings({ budgetAlerts: value })}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor={colors.white}
+          />
+        </View>
+        <View style={{ flexDirection: layout.row, gap: spacing.sm }}>
+          {[70, 80, 90].map((value) => {
+            const active = settings.alertAt === value;
+            return (
+              <Pressable
+                key={value}
+                onPress={() => actions.updateSettings({ alertAt: value })}
+                style={[styles.threshold, active && { borderColor: colors.primary, backgroundColor: colors.primaryFaint }]}
+              >
+                <Text size={12} weight={active ? 'semibold' : 'medium'} color={active ? colors.primary : colors.inkSoft}>
+                  {t('alertAt')} {value}%
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
+      <Text size={12} weight="semibold" color={colors.faint} align={layout.textAlign} style={styles.sectionLabel}>
+        {t('sectionMore')}
+      </Text>
+      <Card padded={false} style={{ overflow: 'hidden' }}>
+        <SettingsRow icon="message-text-outline" label={t('askTitle')} onPress={() => nav.go('ask')} />
+        <View style={styles.divider} />
+        <SettingsRow icon="message-processing-outline" label={t('captureTitle')} onPress={() => nav.go('capture')} />
+      </Card>
+
+      <Text size={12} weight="semibold" color={colors.faint} align={layout.textAlign} style={styles.sectionLabel}>
+        {t('sectionPrivacy')}
+      </Text>
+      <Card style={{ gap: spacing.md }}>
+        <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
+          <MaterialCommunityIcons name="shield-lock-outline" size={20} color={colors.positive} />
+          <View style={{ flex: 1 }}>
+            <Text size={13} weight="semibold" align={layout.textAlign}>
+              {t('dataLocal')}
+            </Text>
+            <Text size={11} color={colors.muted} align={layout.textAlign}>
+              {t('privacyNote')}
+            </Text>
+          </View>
+        </View>
+        <Button label={t('exportData')} variant="ghost" icon="download-outline" onPress={() => setExportSheet(true)} />
+        <Button label={t('eraseData')} variant="danger" icon="trash-can-outline" onPress={() => setEraseSheet(true)} />
+      </Card>
+
+      <View style={{ alignItems: 'center', gap: 4, marginTop: spacing.xl }}>
+        <Text size={12} color={colors.faint}>
+          {t('appName')} · {t('version')} 1.0.0
+        </Text>
+        <Text size={11} color={colors.faint} align="center">
+          {t('appTag')}
+        </Text>
+      </View>
+
+      <Sheet visible={langSheet} onClose={() => setLangSheet(false)} title={t('chooseLanguage')}>
+        <View style={{ gap: spacing.sm }}>
+          {(['en', 'ar'] as Lang[]).map((code) => (
+            <Pressable
+              key={code}
+              onPress={() => {
+                actions.setLang(code);
+                setLangSheet(false);
+              }}
+              style={[styles.option, settings.lang === code && { borderColor: colors.primary, backgroundColor: colors.primaryFaint }]}
+            >
+              <Text size={14} weight="medium">
+                {code === 'ar' ? 'العربية' : 'English'}
+              </Text>
+              {settings.lang === code ? <MaterialCommunityIcons name="check" size={18} color={colors.primary} /> : null}
+            </Pressable>
+          ))}
+        </View>
+      </Sheet>
+
+      <Sheet visible={countrySheet} onClose={() => setCountrySheet(false)} title={t('country')}>
+        <View style={{ gap: spacing.sm }}>
+          {COUNTRIES.map((code: CountryCode) => {
+            const meta = CURRENCIES[CURRENCY_CODES.find((c) => CURRENCIES[c].country === code) as CurrencyCode];
+            const active = settings.country === code;
+            return (
+              <Pressable
+                key={code}
+                onPress={() => {
+                  actions.setCountry(code);
+                  setCountrySheet(false);
+                }}
+                style={[styles.option, active && { borderColor: colors.primary, backgroundColor: colors.primaryFaint }]}
+              >
+                <CountryBadge code={meta.country} size={22} />
+                <Text size={14} weight="medium" style={{ flex: 1 }}>
+                  {t(`country.${code}` as 'country.EG')}
+                </Text>
+                <Text size={12} color={colors.muted}>
+                  {meta.code}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Sheet>
+
+      <Sheet visible={exportSheet} onClose={() => setExportSheet(false)} title={t('exportData')}>
+        <ScrollView style={{ maxHeight: 380 }}>
+          <Text size={11} style={{ fontFamily: 'monospace' }}>
+            {exportJson}
+          </Text>
+        </ScrollView>
+      </Sheet>
+
+      <Sheet
+        visible={eraseSheet}
+        onClose={() => setEraseSheet(false)}
+        title={t('eraseData')}
+        footer={
+          <Button
+            label={t('eraseData')}
+            variant="danger"
+            onPress={() => {
+              actions.eraseAll();
+              setEraseSheet(false);
+            }}
+          />
+        }
+      >
+        <Text size={13} color={colors.inkSoft} align={layout.textAlign}>
+          {t('eraseConfirm')}
+        </Text>
+      </Sheet>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  sectionLabel: { marginTop: spacing.xl, marginBottom: spacing.sm },
+  row: { alignItems: 'center', gap: spacing.md, padding: spacing.md },
+  rowIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primaryFaint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: spacing.md },
+  threshold: {
+    flex: 1,
+    height: 40,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+});
