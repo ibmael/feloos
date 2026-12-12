@@ -20,7 +20,7 @@ export const ar: Dict = {
   today: 'النهاردة',
   yesterday: 'امبارح',
   total: 'الإجمالي',
-  seeAll: 'شوف الكل',
+  seeAll: 'عرض الكل',
   settings: 'الإعدادات',
   currency: 'العملة',
   language: 'اللغة',
