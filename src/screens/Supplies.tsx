@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, Share, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Button, Card, Chip, EmptyState, Field, Header, Screen, Segmented, Sheet, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { colors, spacing } from '../theme';
 import { normalizeDigits, readReceiptAmount } from '../lib/receipt';
+import { makeSupplyTransfer } from '../lib/supplyTransfer';
 import { supplyStats } from '../lib/supplies';
 import type { SupplyItem } from '../types';
 import type { Nav } from '../nav';
@@ -31,6 +32,16 @@ export function Supplies({ nav }: { nav: Nav }) {
   const [cost, setCost] = useState('');
   const [accountId, setAccountId] = useState('');
   const [error, setError] = useState(false);
+  const [exchange, setExchange] = useState<'export' | 'import'>();
+  const [transferInput, setTransferInput] = useState('');
+  const [transferError, setTransferError] = useState(false);
+  const snapshot = exchange === 'export' ? makeSupplyTransfer(state.supplyItems, state.supplyEvents) : '';
+  const applyTransfer = () => {
+    const count = actions.importSupplies(transferInput.trim());
+    if (count === null) { setTransferError(true); return; }
+    setExchange(undefined);
+    actions.showToast({ tone: 'info', title: t(count ? 'suppliesImported' : 'suppliesAlreadyImported') });
+  };
   const rows = state.supplyItems.map((item) => ({ item, ...supplyStats(item, state.supplyEvents) }));
   const list = rows.filter((row) => row.low && row.toBuy > 0);
   const itemMap = new Map(state.supplyItems.map((item) => [item.id, item]));
@@ -96,6 +107,24 @@ export function Supplies({ nav }: { nav: Nav }) {
           })}
         </>}
       </View>
+      <Card style={{ marginTop: spacing.lg, gap: spacing.sm }}>
+        <Text size={14} weight="semibold" align={layout.textAlign}>{t('suppliesTransfer')}</Text>
+        <Text size={12} color={colors.muted} align={layout.textAlign}>{t('suppliesTransferBody')}</Text>
+        <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm }}>
+          {rows.length ? <Chip label={t('suppliesShare')} onPress={() => setExchange('export')} /> : null}
+          <Chip label={t('suppliesImport')} onPress={() => {setTransferInput('');setTransferError(false);setExchange('import');}} />
+        </View>
+      </Card>
+      {exchange ? <Sheet visible onClose={() => setExchange(undefined)} title={t(exchange === 'export' ? 'suppliesShare' : 'suppliesImport')}
+        footer={exchange === 'import' ? <Button label={t('suppliesImport')} disabled={!transferInput.trim()} onPress={applyTransfer} /> : Platform.OS === 'web' ? undefined : <Button label={t('suppliesShare')} onPress={() => { void Share.share({ message: snapshot }).catch(() => {}); }} />}>
+        {exchange === 'export' ? <>
+          <Text size={13} align={layout.textAlign}>{t('suppliesShareWarning')}</Text>
+          <Field multiline editable={false} value={snapshot} style={{ minHeight: 100, maxHeight: 140 }} />
+        </> : <>
+          <Field multiline value={transferInput} onChangeText={setTransferInput} maxLength={500000} placeholder={t('suppliesPaste')} style={{ minHeight: 100, maxHeight: 140 }} />
+          {transferError ? <Text size={12} color={colors.danger} align={layout.textAlign}>{t('suppliesImportError')}</Text> : null}
+        </>}
+      </Sheet> : null}
       {panel ? <Sheet visible onClose={() => setPanel(undefined)} title={t(panel.type === 'add' ? 'suppliesAdd' : panel.type === 'take' ? 'suppliesTake' : 'suppliesBuy')}
         footer={<Button label={t('save')} onPress={submit} />}>
         {panel.type === 'add' ? <>
