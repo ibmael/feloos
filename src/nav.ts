@@ -10,10 +10,11 @@ export type Route =
   | 'household'
   | 'ask'
   | 'capture'
+  | 'capture-review'
   | 'receipt';
 
 export interface Nav {
-  go: (route: Route) => void;
+  go: (route: Route, captureId?: string) => void;
   back: () => void;
   route: Route;
 }

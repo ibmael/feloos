@@ -83,19 +83,24 @@ export interface Settings {
 
 /** A purchase read from a phone notification, waiting for the user to confirm it. */
 export interface Capture {
+  channel: 'sms' | 'notification';
   id: string;
   amount: number;
-  currency: CurrencyCode | null;
+  currency: CurrencyCode;
   kind: 'expense' | 'income';
   merchant: string | null;
   category: CategoryId;
   card: string | null;
   source: string;
-  confidence: 'high' | 'medium';
-  raw: string;
   postedAt: number;
-  package: string;
-  status: 'pending' | 'added' | 'ignored';
+}
+
+export interface CaptureSignature {
+  id: string;
+  channel: Capture['channel'];
+  matchKey: string;
+  postedAt: number;
+  paired: boolean;
 }
 
 export interface AppState {
@@ -110,4 +115,6 @@ export interface AppState {
   alertsSeen: string[];
   /** Purchases picked up from notifications, waiting to be confirmed. */
   captures: Capture[];
+  captureSeen: string[];
+  captureSignatures: CaptureSignature[];
 }

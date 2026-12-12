@@ -46,6 +46,8 @@ export function createSeedState(params: {
     },
     alertsSeen: [],
     captures: [],
+    captureSeen: [],
+    captureSignatures: [],
   };
 }
 

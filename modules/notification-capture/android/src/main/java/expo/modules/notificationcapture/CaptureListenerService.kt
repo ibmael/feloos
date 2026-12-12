@@ -4,32 +4,22 @@ import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
-/**
- * Reads the notification text of the apps that announce a purchase: InstaPay,
- * the bank apps and the wallet apps. It never acts on a notification itself;
- * it only copies the text into the store so the app can parse it and ask the
- * user to confirm.
- */
 class CaptureListenerService : NotificationListenerService() {
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
-    val notification = sbn?.notification ?: return
-    val pkg = sbn.packageName ?: return
-    val context = applicationContext ?: return
-    if (pkg == context.packageName) return
-    if (notification.flags and Notification.FLAG_ONGOING_EVENT != 0) return
-    if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-
-    val extras = notification.extras ?: return
-    val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-    val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-    val big = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
-    val body = if (big.length > text.length) big else text
-    if (body.isEmpty()) return
-
+    val pkg = sbn?.packageName ?: return
+    if (!PaymentNotification.supports(pkg)) return // Do not look at text from other apps.
+    val notification = sbn.notification ?: return
+    if (notification.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY) != 0) return
     try {
-      NotificationStore.append(context, pkg, title, body, sbn.postTime)
-    } catch (_: Throwable) {
-      // Never let a capture failure crash the listener.
+      val extras = notification.extras ?: return
+      val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+      val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+      val big = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+      val match = PaymentNotification.parse(pkg, title, if (big.length > text.length) big else text) ?: return
+      val id = captureFingerprint("push:${sbn.key}:${sbn.postTime}")
+      NotificationStore.append(applicationContext, id, sbn.postTime, "notification", match)
+    } catch (_: Exception) {
+      // Bad or incomplete notifications are skipped. Never log their contents.
     }
   }
 }

@@ -32,9 +32,8 @@ class NotificationCaptureModule : Module() {
       if (context == null) "[]" else NotificationStore.peek(context)
     }
 
-    Function("drain") {
-      val context = appContext.reactContext
-      if (context == null) "[]" else NotificationStore.drain(context)
+    Function("acknowledge") { ids: List<String> ->
+      appContext.reactContext?.let { NotificationStore.acknowledge(it, ids) }
     }
 
     Function("clear") {

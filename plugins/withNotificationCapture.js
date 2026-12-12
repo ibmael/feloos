@@ -26,6 +26,20 @@ module.exports = function withNotificationCapture(config) {
       ],
     });
     application.service = services;
+    if (process.env.FELOOS_BANK_SMS === '1') {
+      application.receiver ??= [];
+      const receiver = 'expo.modules.notificationcapture.BankSmsReceiver';
+      if (!application.receiver.some((entry) => entry.$?.['android:name'] === receiver)) {
+        application.receiver.push({
+          $: { 'android:name': receiver, 'android:exported': 'true', 'android:permission': 'android.permission.BROADCAST_SMS' },
+          'intent-filter': [{ action: [{ $: { 'android:name': 'android.provider.Telephony.SMS_RECEIVED' } }] }],
+        });
+      }
+      manifest['uses-permission'] ??= [];
+      if (!manifest['uses-permission'].some((entry) => entry.$?.['android:name'] === 'android.permission.RECEIVE_SMS')) {
+        manifest['uses-permission'].push({ $: { 'android:name': 'android.permission.RECEIVE_SMS' } });
+      }
+    }
     return cfg;
   });
 };
