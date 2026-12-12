@@ -316,6 +316,8 @@ export const ar: Dict = {
   receiptAmountPlaceholder: 'اكتب الإجمالي',
   receiptMerchant: 'المحل',
   receiptMerchantPlaceholder: 'اسم المحل أو المطعم',
+  receiptDatePlaceholder: 'سنة-شهر-يوم (النهاردة لو فاضي)',
+  receiptDateInvalid: 'اكتب تاريخ صحيح بالترتيب ده: سنة-شهر-يوم.',
   receiptDate: 'التاريخ',
   receiptRawText: 'النص اللي اتقرا',
   receiptScanAgain: 'امسح إيصال تاني',

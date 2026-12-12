@@ -1,5 +1,5 @@
 import { detectCategory, type CategoryId } from './categories';
-import { parseAmount, type CurrencyCode } from './money';
+import type { CurrencyCode } from './money';
 
 /**
  * Reading a receipt is split in two: OCR turns the photo into text (see `ocr.ts`,
@@ -11,7 +11,7 @@ import { parseAmount, type CurrencyCode } from './money';
 export interface ReceiptDraft {
   total: number | null;
   /** Why there is no total, so the screen can say something honest. */
-  totalReason?: 'empty' | 'no-total-line';
+  totalReason?: 'empty' | 'no-total-line' | 'ambiguous-total';
   merchant: string | null;
   /** yyyy-mm-dd */
   date: string | null;
@@ -72,6 +72,7 @@ export function normalizeDigits(input: string): string {
 /** Numbers on a line, skipping dates, times, barcodes and invoice numbers. */
 function amountsOn(line: string): number[] {
   const clean = normalizeDigits(line)
+    .replace(/\u066C/g, ',')
     .replace(/\u066B/g, '.') // Arabic decimal separator
     .replace(/\d{1,2}:\d{2}(:\d{2})?/g, ' ') // times
     .replace(/\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}/g, ' ') // dates
@@ -79,7 +80,7 @@ function amountsOn(line: string): number[] {
   const matches = clean.match(/\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g) ?? [];
   const values: number[] = [];
   for (const raw of matches) {
-    const value = parseAmount(raw);
+    const value = decimal(raw);
     if (value === null || value <= 0) continue;
     if (value > 1_000_000) continue; // invoice ids that slipped through
     values.push(value);
@@ -87,34 +88,48 @@ function amountsOn(line: string): number[] {
   return values;
 }
 
+function decimal(raw: string): number | null {
+  const text = normalizeDigits(raw).trim().replace(/\u066b/g, '.').replace(/\u066c/g, ',');
+  if (!/^(?:\d+|\d{1,3}(?:[, ]\d{3})+)(?:[.,]\d{1,2})?$/.test(text)) return null;
+  const normalized = text.replace(/[ ,](?=\d{3}(?:[ ,.]|$))/g, '').replace(',', '.');
+  const n = Number(normalized);
+  return Number.isFinite(n) && n > 0 && n <= 1_000_000 ? n : null;
+}
+
+export function readReceiptAmount(raw: string) { return decimal(raw); }
+
 function pickTotal(lines: string[]): { total: number | null; reason?: ReceiptDraft['totalReason'] } {
-  const candidates: number[] = [];
+  const candidates = new Set<number>();
+  let ambiguous = false;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     if (!TOTAL_WORDS.test(line) || NOT_TOTAL.test(line)) continue;
-    const values = amountsOn(line);
+    const marker = TOTAL_WORDS.exec(line);
+    const values = amountsOn(line.slice((marker?.index ?? 0) + (marker?.[0].length ?? 0)));
     if (values.length) {
-      candidates.push(Math.max(...values));
+      if (values.length === 1) candidates.add(values[0]);
+      else ambiguous = true;
       continue;
     }
     // The keyword sits on its own line and the amount on the next one or two.
     for (let ahead = 1; ahead <= 2 && index + ahead < lines.length; ahead += 1) {
       const next = lines[index + ahead];
       if (TOTAL_WORDS.test(next)) break;
-      const nextValues = amountsOn(next);
-      if (nextValues.length) {
-        candidates.push(Math.max(...nextValues));
-        break;
-      }
+      const numberOnly = CURRENCY_HINTS.reduce((value, hint) => value.replace(hint.pattern, '').trim(), next);
+      const isolated = decimal(numberOnly);
+      if (isolated !== null) { candidates.add(isolated); break; }
+      if (amountsOn(next).length) break;
     }
   }
-  if (candidates.length) return { total: Math.max(...candidates) };
+  if (!ambiguous && candidates.size === 1) return { total: [...candidates][0] };
+  if (ambiguous || candidates.size > 1) return { total: null, reason: 'ambiguous-total' };
   return { total: null, reason: 'no-total-line' };
 }
 
-function pickMerchant(lines: string[]): string | null {
+function pickMerchant(lines: string[], hasTotal: boolean): string | null {
   for (const line of lines.slice(0, 5)) {
-    if (!looksLikeMerchantName(line)) continue;
+    if (!looksLikeMerchantName(line) || !/^[\p{L}][\p{L}\p{M} .&'’–-]+[\p{L}\p{M}]$/u.test(line)) continue;
+    if (!hasTotal && !detectCategory(line)) continue;
     return line.trim().replace(/\s{2,}/g, ' ');
   }
   return null;
@@ -165,10 +180,11 @@ export function parseReceiptText(raw: string): ReceiptDraft {
   }
 
   const { total, reason } = pickTotal(lines);
-  const merchant = pickMerchant(lines);
+  const merchant = pickMerchant(lines, total !== null);
   const date = pickDate(text);
   const currency = CURRENCY_HINTS.find((hint) => hint.pattern.test(text))?.code ?? null;
-  const category = detectCategory(merchant ?? '') ?? detectCategory(text);
+  const detected = merchant ? detectCategory(merchant) : null;
+  const category = detected && !['salary', 'gift', 'personTransfer', 'unsortedIncome'].includes(detected) ? detected : null;
   const hasArabic = /[\u0600-\u06FF]/.test(text);
 
   return {

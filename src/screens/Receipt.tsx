@@ -7,10 +7,10 @@ import { colors, radius, spacing, themedStyles } from '../theme';
 import { Button, Card, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { ocrAvailable, readReceiptText, type OcrAttempt, type OcrFailure } from '../lib/ocr';
-import { parseReceiptText, type ReceiptDraft } from '../lib/receipt';
+import { normalizeDigits, parseReceiptText, readReceiptAmount, type ReceiptDraft } from '../lib/receipt';
 import { SPEND_CATEGORIES, categoryColor, categoryIcon, categoryTint, type CategoryId } from '../lib/categories';
 import { CURRENCIES } from '../lib/money';
-import { isoDate } from '../lib/dates';
+import { fromISO, isoDate } from '../lib/dates';
 import type { Nav } from '../nav';
 
 type Phase = 'intro' | 'camera' | 'scanning' | 'review';
@@ -34,7 +34,7 @@ export function Receipt({ nav }: { nav: Nav }) {
   const [engine, setEngine] = useState<OcrAttempt['engine'] | null>(null);
   const [amount, setAmount] = useState('');
   const [merchant, setMerchant] = useState('');
-  const [date, setDate] = useState(isoDate(new Date()));
+  const [date, setDate] = useState('');
   const [category, setCategory] = useState<CategoryId>('other');
   const [accountId, setAccountId] = useState(state.accounts[0]?.id ?? '');
   const [rawOpen, setRawOpen] = useState(false);
@@ -49,7 +49,7 @@ export function Receipt({ nav }: { nav: Nav }) {
     setEngine(from);
     setAmount(next.total ? next.total.toFixed(2) : '');
     setMerchant(next.merchant ?? '');
-    setDate(next.date ?? isoDate(new Date()));
+    setDate(next.date ?? '');
     setCategory(next.category ?? 'other');
     setNotice(next.total === null ? t('receiptTotalMissing') : null);
     setPhase('review');
@@ -58,6 +58,7 @@ export function Receipt({ nav }: { nav: Nav }) {
   const scanUri = async (uri: string) => {
     setPhase('scanning');
     setNotice(null);
+    setAmount(''); setMerchant(''); setDate(''); setCategory('other'); setRawOpen(false);
     const outcome = await readReceiptText(uri);
     if (!outcome.ok) {
       setDraft({ total: null, merchant: null, date: null, currency: null, category: null, hasArabic: false, lines: [] });
@@ -116,9 +117,11 @@ export function Receipt({ nav }: { nav: Nav }) {
     }
   };
 
+  const value = readReceiptAmount(amount);
+  const normalizedDate = normalizeDigits(date.trim());
+  const dateValid = !normalizedDate || (/^\d{4}-\d{2}-\d{2}$/.test(normalizedDate) && isoDate(fromISO(normalizedDate)) === normalizedDate);
   const save = () => {
-    const value = Number(amount.replace(',', '.'));
-    if (!value || !account) return;
+    if (value === null || !account || !dateValid) return;
     actions.addTxn({
       amount: value,
       currency: account.currency,
@@ -127,7 +130,7 @@ export function Receipt({ nav }: { nav: Nav }) {
       accountId: account.id,
       note: merchant,
       merchant: merchant || undefined,
-      date,
+      date: normalizedDate || isoDate(new Date()),
       source: 'receipt',
     });
     nav.back();
@@ -259,7 +262,7 @@ export function Receipt({ nav }: { nav: Nav }) {
     );
   }
 
-  const totalMissing = !amount.trim();
+
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
@@ -314,7 +317,7 @@ export function Receipt({ nav }: { nav: Nav }) {
             </Text>
           </View>
           <Field label={t('receiptMerchant')} value={merchant} onChangeText={setMerchant} placeholder={t('receiptMerchantPlaceholder')} />
-          <Field label={t('receiptDate')} value={date} onChangeText={setDate} placeholder="2026-12-12" />
+          <Field label={t('receiptDate')} value={date} onChangeText={setDate} placeholder={t('receiptDatePlaceholder')} hint={!dateValid ? t('receiptDateInvalid') : undefined} />
         </Card>
 
         <View style={{ gap: spacing.sm }}>
@@ -384,7 +387,7 @@ export function Receipt({ nav }: { nav: Nav }) {
         ) : null}
 
         <View style={{ gap: spacing.sm }}>
-          <Button label={t('save')} icon="check" onPress={save} disabled={totalMissing || !account} />
+          <Button label={t('save')} icon="check" onPress={save} disabled={value === null || !account || !dateValid} />
           <Button label={t('receiptScanAgain')} variant="ghost" icon="camera-outline" onPress={() => setPhase('intro')} />
         </View>
       </ScrollView>

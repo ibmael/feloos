@@ -330,6 +330,8 @@ export const en = {
   receiptAmountPlaceholder: 'Type the total',
   receiptMerchant: 'Place',
   receiptMerchantPlaceholder: 'Shop or restaurant',
+  receiptDatePlaceholder: 'YYYY-MM-DD (today if blank)',
+  receiptDateInvalid: 'Enter a valid date as YYYY-MM-DD.',
   receiptDate: 'Date',
   receiptRawText: 'What it read',
   receiptScanAgain: 'Scan another',
