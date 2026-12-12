@@ -33,7 +33,7 @@ export function Onboarding() {
 
   return (
     <View style={styles.root}>
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.scroll, { paddingTop: spacing.xl + insets.top }]} showsVerticalScrollIndicator={false}>
         <View style={styles.progressRow}>
           {Array.from({ length: totalSteps }).map((_, index) => (
             <View
@@ -189,7 +189,7 @@ export function Onboarding() {
         </View>
       </ScrollView>
 
-      <View style={[styles.footer, { flexDirection: layout.row, paddingBottom: spacing.lg + Math.max(insets.bottom, spacing.lg) }]}>
+      <View style={[styles.footer, { flexDirection: layout.row, paddingBottom: spacing.md + insets.bottom }]}>
         {step > 0 ? (
           <Button label={t('back')} variant="ghost" onPress={() => setStep(step - 1)} style={{ flex: 1 }} />
         ) : null}
@@ -206,7 +206,7 @@ export function Onboarding() {
 
 const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  scroll: { padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xl, gap: spacing.lg, flexGrow: 1 },
+  scroll: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg, flexGrow: 1 },
   progressRow: { flexDirection: 'row', gap: 6 },
   progressDot: { height: 4, borderRadius: 2 },
   logo: {
