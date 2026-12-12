@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import { Card, CategoryBadge, EmptyState, Header, Screen, Segmented, Text, useLayout } from '../components/ui';
+import { Button, Card, CategoryBadge, EmptyState, Header, Screen, Segmented, Text, useLayout } from '../components/ui';
 import { Bars, Donut } from '../components/charts';
 import { useStore } from '../store';
 import { monthKey, monthRange, weekRange, dayLabel } from '../lib/dates';
@@ -54,6 +54,7 @@ export function Reports({ nav }: { nav: Nav }) {
   return (
     <Screen>
       <Header title={t('reportsTitle')} subtitle={t('trend')} large />
+      <Button style={{marginBottom:spacing.md}} label={t('calendarTitle')} icon="calendar-month-outline" variant="soft" onPress={()=>nav.go('calendar')}/>
 
       <Segmented
         options={[

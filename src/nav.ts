@@ -2,6 +2,7 @@ export type Route =
   | 'home'
   | 'reports'
   | 'transactions'
+  | 'calendar'
   | 'recurring'
   | 'budgets'
   | 'settings'
