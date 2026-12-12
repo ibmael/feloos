@@ -19,7 +19,11 @@ async function schedule(state:AppState,t:T){
   await setup();
   for(const r of state.recurring.filter(x=>x.reminder).slice(0,40)){
    let sent=0;
-   for(let i=r.nextIndex;i<r.nextIndex+72&&sent<3;i++){
+   const now=new Date();const anchor=fromISO(r.anchor);
+   const months=(now.getFullYear()-anchor.getFullYear())*12+now.getMonth()-anchor.getMonth();
+   const rough=r.frequency==='weekly'?Math.floor((now.getTime()-anchor.getTime())/(7*864e5)):r.frequency==='yearly'?Math.floor(months/12):months;
+   const start=Math.max(r.nextIndex,rough-1);
+   for(let i=start;i<start+8&&sent<3;i++){
     const due=occurrence(r.anchor,r.frequency,i), date=fromISO(due);date.setHours(9,0,0,0);
     if(date.getTime()<=Date.now())continue;
     desired.set(`${prefix}rule:${r.id}:${due}:${lang}`,{title:t('ruleReminderTitle'),body:t('ruleReminderBody'),trigger:{type:N.SchedulableTriggerInputTypes.DATE,date,channelId:channel}});sent++;

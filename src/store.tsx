@@ -1,3 +1,5 @@
+import {AppState as NativeState, Platform} from 'react-native';
+import {syncNotices,sendBudgetNotice} from './lib/localNotices';
 import React, {
   createContext,
   useCallback,
@@ -183,6 +185,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const lang = state.settings.lang;
   const t = useMemo(() => makeT(lang), [lang]);
+  useEffect(()=>{if(ready)syncNotices(state,t);},[ready,state.recurring,state.settings.dailyReminder,t]);
+  useEffect(()=>{if(!ready||Platform.OS==='web')return;const listener=NativeState.addEventListener('change',s=>{if(s==='active')syncNotices(state,t);});return ()=>listener.remove();},[ready,state.recurring,state.settings.dailyReminder,t]);
+  const budgetPending=useRef(new Set<string>());
+  useEffect(()=>{
+    if(!ready||!state.settings.budgetAlerts||!state.settings.budgetPush||Platform.OS==='web')return;
+    const month=monthKey(new Date());
+    for(const {budget,ratio} of budgetUsage(state,month)){
+      const level=ratio>=1?'over':ratio*100>=(budget.alertAt??state.settings.alertAt)?'warn':null;
+      if(!level)continue;
+      const key=`push:${month}:${budget.id}:${level}`;
+      if(state.alertsSeen.includes(key)||budgetPending.current.has(key))continue;
+      budgetPending.current.add(key);
+      void sendBudgetNotice(t(level==='over'?'overBudgetTitle':'budgetAlertTitle'),t('budgetPushBody')).then(sent=>{
+        budgetPending.current.delete(key);
+        if(sent)setState(current=>current.alertsSeen.includes(key)?current:{...current,alertsSeen:[...current.alertsSeen,key]});
+      });
+    }
+  },[ready,state.settings,state.budgets,state.txns,state.alertsSeen,t]);
   const money = useCallback(
     (value: number, currency?: CurrencyCode, opts?: { decimals?: number; bare?: boolean; signed?: boolean }) =>
       formatMoney(value, currency ?? state.settings.currency, lang, opts),
