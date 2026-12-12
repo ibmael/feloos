@@ -6,7 +6,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, themedStyles } from '../theme';
 import { Button, Card, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
-import { ocrAvailable, readReceiptText, type OcrAttempt } from '../lib/ocr';
+import { ocrAvailable, readReceiptText, type OcrAttempt, type OcrFailure } from '../lib/ocr';
 import { parseReceiptText, type ReceiptDraft } from '../lib/receipt';
 import { SPEND_CATEGORIES, categoryColor, categoryIcon, categoryTint, type CategoryId } from '../lib/categories';
 import { CURRENCIES } from '../lib/money';
@@ -15,12 +15,22 @@ import type { Nav } from '../nav';
 
 type Phase = 'intro' | 'camera' | 'scanning' | 'review';
 
+const FAILURE_KEY: Record<OcrFailure, 'receiptOcrUnavailable' | 'receiptReasonModel' | 'receiptReasonImage' | 'receiptReasonTimeout' | 'receiptReasonNoText' | 'receiptReasonFailed'> = {
+  unavailable: 'receiptOcrUnavailable',
+  model: 'receiptReasonModel',
+  image: 'receiptReasonImage',
+  timeout: 'receiptReasonTimeout',
+  'no-text': 'receiptReasonNoText',
+  failed: 'receiptReasonFailed',
+};
+
 export function Receipt({ nav }: { nav: Nav }) {
   const { state, t, lang, actions } = useStore();
   const layout = useLayout();
   const [phase, setPhase] = useState<Phase>('intro');
   const [draft, setDraft] = useState<ReceiptDraft | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ reason: OcrFailure; detail: string } | null>(null);
   const [engine, setEngine] = useState<OcrAttempt['engine'] | null>(null);
   const [amount, setAmount] = useState('');
   const [merchant, setMerchant] = useState('');
@@ -52,19 +62,24 @@ export function Receipt({ nav }: { nav: Nav }) {
     if (!outcome.ok) {
       setDraft({ total: null, merchant: null, date: null, currency: null, category: null, hasArabic: false, lines: [] });
       setEngine(null);
+      setFailure({ reason: outcome.reason, detail: outcome.detail });
       setPhase('review');
-      setNotice(t(outcome.reason === 'unavailable' ? 'receiptOcrUnavailable' : 'receiptScanFailed'));
+      setNotice(t(FAILURE_KEY[outcome.reason]));
       return;
     }
-    // Take the first read that produced a total; otherwise the one with most text.
+    setFailure(null);
+    // Take the first read that produced a total; otherwise the one that read the
+    // most Arabic, since that is the engine that can actually read the receipt.
     const parsed = outcome.attempts
       .map((attempt) => ({ attempt, draft: parseReceiptText(attempt.text) }))
       .sort((a, b) => {
         const aHas = a.draft.total !== null ? 1 : 0;
         const bHas = b.draft.total !== null ? 1 : 0;
         if (aHas !== bHas) return bHas - aHas;
-        return b.draft.lines.length - a.draft.lines.length;
+        const arabic = (text: string) => (text.match(/[\u0600-\u06FF]/g) ?? []).length;
+        return arabic(b.attempt.text) - arabic(a.attempt.text) || b.draft.lines.length - a.draft.lines.length;
       });
+    setRawOpen(parsed[0].draft.total === null);
     applyDraft(parsed[0].draft, parsed[0].attempt.engine);
   };
 
@@ -257,13 +272,18 @@ export function Receipt({ nav }: { nav: Nav }) {
       </View>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl }}>
         {notice ? (
-          <Card style={{ backgroundColor: colors.warnSoft, borderColor: colors.warnSoft }}>
+          <Card style={{ backgroundColor: colors.warnSoft, borderColor: colors.warnSoft, gap: spacing.sm }}>
             <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
               <MaterialCommunityIcons name="alert-outline" size={18} color={colors.warn} />
               <Text size={12} color={colors.warn} style={{ flex: 1 }} align={layout.textAlign}>
                 {notice}
               </Text>
             </View>
+            {failure ? (
+              <Text size={10} color={colors.faint} align={layout.textAlign} selectable numberOfLines={4}>
+                {failure.detail}
+              </Text>
+            ) : null}
           </Card>
         ) : (
           <Card style={{ backgroundColor: colors.positiveSoft, borderColor: colors.positiveSoft }}>

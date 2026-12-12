@@ -2,6 +2,7 @@ package expo.modules.tesseractocr
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import com.googlecode.tesseract.android.TessBaseAPI
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -37,7 +38,22 @@ class TesseractOcrModule : Module() {
         }
       }
 
-      val path = uri.removePrefix("file://").removePrefix("content://")
+      // A picked image can arrive as content://, which has no file path at all.
+      // Copy it into the cache first so the decoder always gets a real file.
+      val path = if (uri.startsWith("content://")) {
+        val target = File(context.cacheDir, "ocr-input-${System.currentTimeMillis()}.img")
+        try {
+          context.contentResolver.openInputStream(Uri.parse(uri)).use { input ->
+            requireNotNull(input) { "Could not open the picked image" }
+            target.outputStream().use { output -> input.copyTo(output) }
+          }
+        } catch (error: Exception) {
+          throw IllegalStateException("Could not open the picked image", error)
+        }
+        target.absolutePath
+      } else {
+        uri.removePrefix("file://")
+      }
       val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
       BitmapFactory.decodeFile(path, bounds)
       if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
