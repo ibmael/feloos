@@ -48,7 +48,14 @@ export function Goals({ nav }: { nav: Nav }) {
               <Card key={goal.id} style={{ gap: spacing.md }}>
                 <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.lg }}>
                   <Donut
-                    slices={[{ value: Math.max(goal.saved, 0.0001), color: done ? colors.positive : colors.primary }]}
+                    slices={
+                      done
+                        ? [{ value: 1, color: colors.positive }]
+                        : [
+                            { value: Math.max(goal.saved, 0.0001), color: colors.primary },
+                            { value: Math.max(goal.target - goal.saved, 0.0001), color: colors.border },
+                          ]
+                    }
                     size={64}
                     thickness={7}
                   />
