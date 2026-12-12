@@ -311,7 +311,6 @@ export function Avatar({
   name?: string;
   size?: number;
 }) {
-  const initial = (name ?? '').trim().slice(0, 1).toUpperCase();
   if (uri) {
     return (
       <Image
@@ -331,13 +330,7 @@ export function Avatar({
         justifyContent: 'center',
       }}
     >
-      {initial ? (
-        <Text weight="semibold" size={Math.round(size * 0.4)} color={colors.primary}>
-          {initial}
-        </Text>
-      ) : (
-        <MaterialCommunityIcons name="account-outline" size={Math.round(size * 0.55)} color={colors.primary} />
-      )}
+      <MaterialCommunityIcons name="account-outline" size={Math.round(size * 0.55)} color={colors.primary} />
     </View>
   );
 }

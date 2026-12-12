@@ -219,7 +219,7 @@ export const ar: Dict = {
   version: 'الإصدار',
   privacyNote: 'رسائل البنك بتتقرا على الجهاز، ومش بتتبعت لأي مكان.',
   country: 'الدولة',
-  plan: 'مجاني',
+  plan: 'بلص',
   ratesEdit: 'تعديل الأسعار',
   chooseLanguage: 'لغة التطبيق',
   chooseCurrency: 'العملة الأساسية',
@@ -278,4 +278,8 @@ export const ar: Dict = {
   receiptCameraHint: 'خلّي الإيصال كله جوّه الإطار',
   receiptEngineMlkit: 'اتقرا بـ ML Kit',
   receiptEngineTesseract: 'اتقرا بـ Tesseract',
+  voicePermission: 'مفيش إذن للميكروفون، فالكلام مش هيشتغل. تقدر تكتبها بنفسك.',
+  voiceUnavailableDevice: 'الموبايل ده مفيهوش خدمة تحويل الكلام لنص. اكتب المبلغ بنفسك، أو فعّل خدمة الكلام من إعدادات الموبايل.',
+  voiceNoSpeech: 'مسمعتش حاجة. دوس على المايك وجرّب تاني.',
+  voiceError: 'تحويل الكلام وقف. دوس على المايك تاني، أو اكتبها بنفسك.',
 };
