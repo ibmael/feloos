@@ -98,14 +98,3 @@ export function parseBankMessage(raw: string): ParsedMessage | null {
     card,
   };
 }
-
-export const SAMPLE_MESSAGES = [
-  'CIB: Purchase EGP 250.00 at Carrefour on 12/12 14:32. Avail bal EGP 4,120.30',
-  'تم خصم مبلغ 380.00 جنيه من حسابك المنتهي بـ 4821 لدى طلبات. الرصيد المتاح 6,240 جنيه',
-  'Al Rajhi: Card purchase SAR 96.50 at Tamimi Markets. Available balance SAR 3,412.10',
-  'ADCB: AED 45.00 debited from card ending 9012 at Careem. Bal AED 2,180.75',
-  'N26: Zahlung 12,40 EUR bei REWE MARKT GmbH. Kontostand 842,10 EUR',
-  'Vodafone Cash: تم إيداع 500 جنيه في محفظتك من رقم 0106xxxxxxx',
-  'CIB: ATM cash withdrawal EGP 1,000.00 on 12/12 at CIB Maadi branch. Avail bal EGP 3,120.30',
-  'تم سحب مبلغ 500.00 جنيه من ماكينة الصراف الآلي بحسابك المنتهي بـ 4821. الرصيد المتاح 5,740 جنيه',
-];

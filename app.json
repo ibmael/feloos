@@ -50,8 +50,25 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 24
+            "minSdkVersion": 24,
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "enablePngCrunchInReleaseBuilds": true,
+            "extraMavenRepos": [
+              "https://jitpack.io"
+            ]
           }
+        }
+      ],
+      "./plugins/withTessdata",
+      "./plugins/withResConfigs",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Feloos uses the camera to photograph a receipt and read its total on the phone."
         }
       ]
     ],

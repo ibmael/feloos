@@ -4,7 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, type as typeScale } from '../theme';
 import { Button, Card, Chip, Header, Screen, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
-import { parseBankMessage, SAMPLE_MESSAGES, type ParsedMessage } from '../lib/parseBankMessage';
+import { parseBankMessage, type ParsedMessage } from '../lib/parseBankMessage';
 import { CURRENCIES } from '../lib/money';
 import type { Nav } from '../nav';
 
@@ -106,28 +106,6 @@ export function Capture({ nav }: { nav: Nav }) {
         </Card>
       ) : null}
 
-      <View style={{ marginTop: spacing.xl, gap: spacing.sm }}>
-        <Text weight="semibold" size={13} color={colors.muted} align={layout.textAlign}>
-          {t('captureSamples')}
-        </Text>
-        <View style={{ gap: spacing.sm }}>
-          {SAMPLE_MESSAGES.slice(0, 4).map((sample, index) => (
-            <Pressable
-              key={index}
-              onPress={() => {
-                setText(sample);
-                read(sample);
-              }}
-            >
-              <Card padded={false} style={{ padding: spacing.md }}>
-                <Text size={12} color={colors.inkSoft} align={layout.textAlign} numberOfLines={2}>
-                  {sample}
-                </Text>
-              </Card>
-            </Pressable>
-          ))}
-        </View>
-      </View>
 
       <Card style={{ marginTop: spacing.xl, gap: spacing.sm, backgroundColor: colors.primaryFaint, borderColor: colors.primaryFaint }}>
         <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>

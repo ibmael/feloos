@@ -59,7 +59,7 @@ interface StoreValue {
   money: (value: number, currency?: CurrencyCode, opts?: { decimals?: number; bare?: boolean; signed?: boolean }) => string;
   num: (value: number, decimals?: number) => string;
   actions: {
-    completeOnboarding: (input: { name: string; lang: Lang; country: CountryCode; currency: CurrencyCode; sample: boolean }) => void;
+    completeOnboarding: (input: { name: string; lang: Lang; country: CountryCode; currency: CurrencyCode }) => void;
     setLang: (lang: Lang) => void;
     setCountry: (country: CountryCode, currency?: CurrencyCode) => void;
     setBaseCurrency: (currency: CurrencyCode) => void;
@@ -86,7 +86,7 @@ interface StoreValue {
 const StoreContext = createContext<StoreValue | null>(null);
 
 function initialState(): AppState {
-  return createSeedState({ name: '', country: 'EG', currency: 'EGP', sample: true });
+  return createSeedState({ name: '', country: 'EG', currency: 'EGP' });
 }
 
 function uid(prefix: string): string {
@@ -152,7 +152,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         name: input.name.trim(),
         country: input.country,
         currency: input.currency,
-        sample: input.sample,
       });
       return {
         ...seeded,
@@ -374,7 +373,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         name: prev.settings.name,
         country: prev.settings.country,
         currency: prev.settings.currency,
-        sample: false,
       }),
       settings: { ...prev.settings, onboarded: true },
       budgets: [],

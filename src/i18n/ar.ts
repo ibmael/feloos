@@ -275,4 +275,7 @@ export const ar: Dict = {
   receiptDate: 'التاريخ',
   receiptRawText: 'النص اللي اتقرا',
   receiptScanAgain: 'امسح إيصال تاني',
+  receiptCameraHint: 'خلّي الإيصال كله جوّه الإطار',
+  receiptEngineMlkit: 'اتقرا بـ ML Kit',
+  receiptEngineTesseract: 'اتقرا بـ Tesseract',
 };
