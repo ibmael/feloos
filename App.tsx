@@ -141,7 +141,7 @@ function Root() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <View style={styles.container} key={scheme}>
-        <FadeIn key={route} offset={6}>
+        <FadeIn key={route} offset={6} style={{ flex: 1 }}>
           {screen()}
         </FadeIn>
       </View>
