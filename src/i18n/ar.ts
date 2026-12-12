@@ -1,6 +1,16 @@
 import type { Dict } from './en';
 
 export const ar: Dict = {
+  ledgerTitle: 'العمليات',
+  ledgerSearch: 'ابحث في العمليات',
+  ledgerFilters: 'فلترة',
+  ledgerReset: 'امسح الفلاتر',
+  ledgerEmpty: 'مفيش عمليات مطابقة',
+  ledgerMore: 'اعرض أكتر',
+  ledgerKind: 'نوع العملية',
+  ledgerFrom: 'من تاريخ',
+  ledgerTo: 'لحد تاريخ',
+  ledgerDateError: 'اكتب تاريخين صحيحين وخلي الأقدم الأول.',
   appName: 'فلوس',
   appCredit: 'صنع بواسطة إبراهيم محمود الغندور',
   appTag: 'اتكلم. سجّل. وفّر.',
