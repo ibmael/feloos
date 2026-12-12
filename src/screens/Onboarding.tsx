@@ -217,7 +217,7 @@ export function Onboarding() {
 
 const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  scroll: { paddingHorizontal: spacing.lg, gap: spacing.md, flexGrow: 1, justifyContent: 'space-between' },
+  scroll: { paddingHorizontal: spacing.lg, gap: spacing.md, flexGrow: 1 },
   progressRow: { flexDirection: 'row', gap: 6 },
   progressDot: { height: 4, borderRadius: 2 },
   logo: {
@@ -249,7 +249,7 @@ const styles = themedStyles(() => StyleSheet.create({
     justifyContent: 'center',
   },
   scrollView: { flex: 1, minHeight: 0 },
-  top: { gap: spacing.md },
+  top: { flex: 1, justifyContent: 'center', gap: spacing.md },
   body: { gap: spacing.lg },
   actions: {
     gap: spacing.md,
