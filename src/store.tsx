@@ -28,6 +28,7 @@ import type {
 } from './types';
 import { detectCategory, type CategoryId } from './lib/categories';
 import { currencyForCountry, formatMoney, formatNumber, type CountryCode, type CurrencyCode } from './lib/money';
+import { mergeSupplyTransfer } from './lib/supplyTransfer';
 import { supplyStats } from './lib/supplies';
 import { matchNewDraft } from './lib/captureDedup';
 import { isoDate, monthKey } from './lib/dates';
@@ -89,6 +90,7 @@ interface StoreValue {
     removeMember: (id: string) => void;
     addSupply: (input: {name: string; unit: string; lowAt: number; target: number; initial: number}) => boolean;
     moveSupply: (input: {id: string; kind: 'buy' | 'take'; quantity: number; person: string; cost?: number; accountId?: string}) => boolean;
+    importSupplies: (value: string) => number | null;
     syncCaptures: () => void;
     acceptCapture: (id: string, input: NewTxnInput) => void;
     ignoreCapture: (id: string) => void;
@@ -449,6 +451,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [state.supplyItems, state.supplyEvents, state.accounts, showToast, t]);
 
+  const importSupplies = useCallback((value: string) => {
+    const result = mergeSupplyTransfer(value, state.supplyItems, state.supplyEvents);
+    if (!result) return null;
+    if (result.added) setState((prev) => {
+      const fresh = mergeSupplyTransfer(value, prev.supplyItems, prev.supplyEvents);
+      return fresh ? { ...prev, supplyItems: fresh.items, supplyEvents: fresh.events } : prev;
+    });
+    return result.added;
+  }, [state.supplyItems, state.supplyEvents]);
+
   const syncCaptures = useCallback(() => {
     const incoming = peekPayments();
     if (!incoming.length) return;
@@ -554,6 +566,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       actions: {
         addSupply,
         moveSupply,
+        importSupplies,
         syncCaptures,
         acceptCapture,
         ignoreCapture,
@@ -589,7 +602,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar, setTheme,
       addTxn, removeTxn, updateTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
       addAccount, removeAccount, updateHousehold, addMember, removeMember, eraseAll,
-      showToast, dismissToast, addSupply, moveSupply, syncCaptures, acceptCapture, ignoreCapture, captureStatus, openCaptureSettingsAction,
+      showToast, dismissToast, addSupply, moveSupply, importSupplies, syncCaptures, acceptCapture, ignoreCapture, captureStatus, openCaptureSettingsAction,
     ]
   );
 
