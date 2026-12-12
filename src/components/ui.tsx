@@ -220,17 +220,16 @@ export function Button({
       style={[
         styles.button,
         {
-          backgroundColor: palette.bg,
-          borderColor: palette.border,
+          backgroundColor: disabled ? colors.cardMuted : palette.bg,
+          borderColor: disabled ? colors.borderStrong : palette.border,
           flexDirection: layout.row,
-          opacity: disabled ? 0.45 : 1,
         },
         style as ViewStyle,
       ]}
     >
-      {loading ? <ActivityIndicator size="small" color={palette.fg} /> : null}
-      {icon && !loading ? <MaterialCommunityIcons name={icon} size={18} color={palette.fg} /> : null}
-      <Text weight="semibold" size={15} color={palette.fg}>
+      {loading ? <ActivityIndicator size="small" color={disabled ? colors.faint : palette.fg} /> : null}
+      {icon && !loading ? <MaterialCommunityIcons name={icon} size={18} color={disabled ? colors.faint : palette.fg} /> : null}
+      <Text weight="semibold" size={15} color={disabled ? colors.faint : palette.fg}>
         {label}
       </Text>
     </PressScale>
