@@ -26,9 +26,19 @@ export type OcrOutcome =
   | { ok: true; attempts: OcrAttempt[] }
   | { ok: false; reason: 'unavailable' | 'failed' };
 
-function loadModule(name: string): any | null {
+// Metro needs static require calls, and each one is wrapped so a module that is
+// missing (or a platform where it cannot load) just means "not available".
+function loadMlKit(): any | null {
   try {
-    return require(name);
+    return require('expo-mlkit-ocr');
+  } catch {
+    return null;
+  }
+}
+
+function loadTesseract(): any | null {
+  try {
+    return require('tesseract-ocr');
   } catch {
     return null;
   }
@@ -36,13 +46,13 @@ function loadModule(name: string): any | null {
 
 export function ocrAvailable(): boolean {
   if (Platform.OS === 'web') return false;
-  const mlkit = loadModule('expo-mlkit-ocr');
-  const tesseract = loadModule('tesseract-ocr');
+  const mlkit = loadMlKit();
+  const tesseract = loadTesseract();
   return Boolean(mlkit || tesseract);
 }
 
 async function readWithMlKit(uri: string): Promise<OcrAttempt | null> {
-  const module = loadModule('expo-mlkit-ocr');
+  const module = loadMlKit();
   if (!module) return null;
   try {
     if (typeof module.isSupported === 'function' && !module.isSupported()) return null;
@@ -55,7 +65,7 @@ async function readWithMlKit(uri: string): Promise<OcrAttempt | null> {
 }
 
 async function readWithTesseract(uri: string): Promise<OcrAttempt | null> {
-  const module = loadModule('tesseract-ocr');
+  const module = loadTesseract();
   if (!module) return null;
   try {
     const text = await module.recognize(uri, 'ara+eng');
