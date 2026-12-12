@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing } from '../theme';
 import { Avatar, Button, Card, CategoryBadge, Chip, EmptyState, IconButton, Progress, Screen, Text, useLayout } from '../components/ui';
+import { CountUp, FadeIn } from '../components/motion';
 import { useStore } from '../store';
 import { monthKey, monthLabel, monthShort, dayLabel, monthRange, lastMonths, shortDate } from '../lib/dates';
 import { budgetUsage, dailyMoney, monthBudgetTotal, spendTotal } from '../lib/selectors';
@@ -72,9 +73,11 @@ export function Home({ nav }: { nav: Nav }) {
             <Text weight="bold" size={13} color={colors.inkSoft} style={{ marginBottom: 6 }}>
               {lang === 'ar' ? currencyMeta.symbol : currencyMeta.code}
             </Text>
-            <Text weight="bold" size={38} style={{ letterSpacing: -1 }}>
-              {num(spent, 0)}
-            </Text>
+            <CountUp
+              value={spent}
+              format={(value) => num(value, 0)}
+              textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 38, letterSpacing: -1, color: colors.ink }}
+            />
           </View>
           {budgetTotal > 0 ? (
             <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
@@ -113,18 +116,22 @@ export function Home({ nav }: { nav: Nav }) {
               <Text size={11} color={colors.muted} align={layout.textAlign}>
                 {t('todaySpend')}
               </Text>
-              <Text weight="bold" size={19} align={layout.textAlign}>
-                {money(daily.spend)}
-              </Text>
+              <CountUp
+                value={daily.spend}
+                format={(value) => money(value)}
+                textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 19, color: colors.ink, textAlign: layout.textAlign }}
+              />
             </View>
             <View style={styles.dailyDivider} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text size={11} color={colors.muted} align={layout.textAlign}>
                 {t('todayWithdrawals')}
               </Text>
-              <Text weight="bold" size={19} color={colors.inkSoft} align={layout.textAlign}>
-                {money(daily.withdrawals)}
-              </Text>
+              <CountUp
+                value={daily.withdrawals}
+                format={(value) => money(value)}
+                textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 19, color: colors.inkSoft, textAlign: layout.textAlign }}
+              />
             </View>
           </View>
           <View style={{ gap: 6 }}>
@@ -251,7 +258,7 @@ export function Home({ nav }: { nav: Nav }) {
             <EmptyState icon="receipt-text-outline" title={t('recentEmpty')} />
           ) : (
             monthTxns.map((txn, index) => (
-              <View key={txn.id}>
+              <FadeIn key={txn.id} delay={index * 25}>
                 <Pressable onPress={() => nav.go('reports')} style={[styles.txnRow, { flexDirection: layout.row }]}>
                   <CategoryBadge
                     icon={categoryIcon(txn.category) as never}
@@ -282,7 +289,7 @@ export function Home({ nav }: { nav: Nav }) {
                   </View>
                 </Pressable>
                 {index < monthTxns.length - 1 ? <View style={styles.divider} /> : null}
-              </View>
+              </FadeIn>
             ))
           )}
         </Card>

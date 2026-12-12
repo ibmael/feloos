@@ -1,6 +1,52 @@
 import React from 'react';
 import { View } from 'react-native';
+import { useEffect } from 'react';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
+import { motionAllowed } from './motion';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+/** One arc that grows to its share instead of snapping into place. */
+function SliceArc({
+  radius,
+  center,
+  thickness,
+  color,
+  length,
+  offset,
+  circumference,
+  sweep,
+}: {
+  radius: number;
+  center: number;
+  thickness: number;
+  color: string;
+  length: number;
+  offset: number;
+  circumference: number;
+  sweep: { value: number };
+}) {
+  const animatedProps = useAnimatedProps(() => {
+    const drawn = Math.max(length * sweep.value - 2, 0);
+    return {
+      strokeDasharray: [drawn, Math.max(circumference - drawn, 0)],
+      strokeDashoffset: -offset,
+    } as never;
+  });
+  return (
+    <AnimatedCircle
+      cx={center}
+      cy={center}
+      r={radius}
+      stroke={color}
+      strokeWidth={thickness}
+      strokeLinecap="round"
+      fill="none"
+      animatedProps={animatedProps}
+    />
+  );
+}
 import { colors, radius, spacing } from '../theme';
 import { Text } from './ui';
 
@@ -25,6 +71,16 @@ export function Donut({
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   const radiusOuter = (size - thickness) / 2;
   const circumference = 2 * Math.PI * radiusOuter;
+  const sweep = useSharedValue(motionAllowed() ? 0 : 1);
+
+  useEffect(() => {
+    if (!motionAllowed()) {
+      sweep.value = 1;
+      return;
+    }
+    sweep.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) });
+  }, [sweep]);
+
   let offset = 0;
 
   return (
@@ -47,19 +103,17 @@ export function Donut({
         {total > 0
           ? slices.map((slice, index) => {
               const length = (slice.value / total) * circumference;
-              const dash = `${Math.max(length - 2, 0)} ${circumference - Math.max(length - 2, 0)}`;
               const element = (
-                <Circle
+                <SliceArc
                   key={index}
-                  cx={size / 2}
-                  cy={size / 2}
-                  r={radiusOuter}
-                  stroke={slice.color}
-                  strokeWidth={thickness}
-                  strokeDasharray={dash}
-                  strokeDashoffset={-offset}
-                  strokeLinecap="round"
-                  fill="none"
+                  radius={radiusOuter}
+                  center={size / 2}
+                  thickness={thickness}
+                  color={slice.color}
+                  length={length}
+                  offset={offset}
+                  circumference={circumference}
+                  sweep={sweep}
                 />
               );
               offset += length;

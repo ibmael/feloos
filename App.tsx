@@ -21,6 +21,7 @@ import { colors, spacing } from './src/theme';
 import { StoreProvider, useStore } from './src/store';
 import { TabBar, type TabId } from './src/components/TabBar';
 import { Text, ToastHost } from './src/components/ui';
+import { FadeIn } from './src/components/motion';
 import { Onboarding } from './src/screens/Onboarding';
 import { Home } from './src/screens/Home';
 import { Reports } from './src/screens/Reports';
@@ -135,7 +136,11 @@ function Root() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.container}>{screen()}</View>
+      <View style={styles.container}>
+        <FadeIn key={route} offset={6}>
+          {screen()}
+        </FadeIn>
+      </View>
       {isTab ? (
         <TabBar
           active={route as TabId}
