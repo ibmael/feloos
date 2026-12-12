@@ -36,7 +36,9 @@ internal object PaymentNotification {
     return parseFrom(sources[packageName] ?: return null, title, body)
   }
 
-  fun parseSms(sender: String, body: String): Match? = parseFrom(smsSource(sender) ?: return null, "", body)
+  fun parseSms(sender: String, body: String): Match? {
+    return parseFrom(smsSource(sender) ?: return null, "", body)
+  }
 
   private fun parseFrom(source: String, title: String, body: String): Match? {
     val text = normalize("${title.take(256)}\n${body.take(768)}")
