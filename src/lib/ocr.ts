@@ -115,11 +115,11 @@ async function readWithMlKit(uri: string): Promise<EngineRead> {
   }
 }
 
-async function readWithTesseract(uri: string): Promise<EngineRead> {
+async function readWithTesseract(uri: string, lang: string): Promise<EngineRead> {
   const module = loadTesseract();
   if (!module) return { text: null, error: 'Tesseract module not loaded' };
   try {
-    const raw = await withTimeout(module.recognize(uri, 'ara+eng'), TESSERACT_TIMEOUT_MS, 'Tesseract');
+    const raw = await withTimeout(module.recognize(uri, lang), TESSERACT_TIMEOUT_MS, 'Tesseract');
     const text = typeof raw === 'string' ? raw.trim() : '';
     return { text: text || null, error: null };
   } catch (error) {
@@ -137,7 +137,7 @@ function classify(detail: string): OcrFailure {
 }
 
 /** Runs ML Kit first, then Tesseract, and hands back whatever text came out. */
-export async function readReceiptText(uri: string): Promise<OcrOutcome> {
+export async function readReceiptText(uri: string, preferArabic = false): Promise<OcrOutcome> {
   if (!ocrAvailable()) {
     return {
       ok: false,
@@ -148,21 +148,22 @@ export async function readReceiptText(uri: string): Promise<OcrOutcome> {
   }
 
   const attempts: OcrAttempt[] = [];
-  const mlkit = await readWithMlKit(uri);
-  if (mlkit.text) attempts.push({ engine: 'mlkit', text: mlkit.text });
-
-  // ML Kit only has a Latin model, so on an Arabic receipt it returns noise that
-  // still contains the prices as digits. Judging the fallback on digits alone let
-  // that noise through and the total was never found. Judge it on the thing we
-  // actually need: a total in the text.
-  const mlkitTotal = mlkit.text ? parseReceiptText(mlkit.text).total : null;
-  const needsFallback = !mlkit.text || mlkitTotal === null;
+  let mlkit: EngineRead = { text: null, error: null };
   let tesseract: EngineRead = { text: null, error: null };
-  if (needsFallback) {
-    tesseract = await readWithTesseract(uri);
+  const takeMlKit = async () => {
+    mlkit = await readWithMlKit(uri);
+    if (mlkit.text) attempts.push({ engine: 'mlkit', text: mlkit.text });
+    return mlkit.text !== null && parseReceiptText(mlkit.text).total !== null;
+  };
+  const takeTesseract = async () => {
+    tesseract = await readWithTesseract(uri, preferArabic ? 'ara+eng' : 'eng+ara');
     if (tesseract.text) attempts.push({ engine: 'tesseract', text: tesseract.text });
-  }
-
+    return tesseract.text !== null && parseReceiptText(tesseract.text).total !== null;
+  };
+  // An Arabic receipt should get the Arabic-capable engine before any guess from the Latin model.
+  if (preferArabic) {
+    if (!(await takeTesseract())) await takeMlKit();
+  } else if (!(await takeMlKit())) await takeTesseract();
   if (attempts.length) return { ok: true, attempts };
 
   const details = [mlkit.error, tesseract.error].filter((entry): entry is string => Boolean(entry));

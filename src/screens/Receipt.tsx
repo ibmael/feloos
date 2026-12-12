@@ -59,7 +59,7 @@ export function Receipt({ nav }: { nav: Nav }) {
     setPhase('scanning');
     setNotice(null);
     setAmount(''); setMerchant(''); setDate(''); setCategory('other'); setRawOpen(false);
-    const outcome = await readReceiptText(uri);
+    const outcome = await readReceiptText(uri, lang === 'ar' || ['EG', 'SA', 'AE'].includes(state.settings.country));
     if (!outcome.ok) {
       setDraft({ total: null, merchant: null, date: null, currency: null, category: null, hasArabic: false, lines: [] });
       setEngine(null);
