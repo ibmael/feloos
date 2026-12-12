@@ -10,6 +10,7 @@ export interface PaymentDraft {
   merchant: string | null;
   source: string;
   card: string | null;
+  incomeClass?: 'salary' | 'personTransfer' | 'unsortedIncome' | null;
 }
 interface NativeNotificationCapture {
   isEnabled(): boolean;

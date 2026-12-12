@@ -11,6 +11,7 @@ export type Route =
   | 'ask'
   | 'capture'
   | 'capture-review'
+  | 'edit-txn'
   | 'receipt';
 
 export interface Nav {

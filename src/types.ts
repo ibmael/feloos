@@ -33,6 +33,8 @@ export interface Txn {
   source: TxnSource;
   createdAt: number;
   household?: boolean;
+  /** Empty for personal; otherwise a local named pot outside the personal budget. */
+  pot?: string;
 }
 
 export interface Budget {

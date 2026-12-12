@@ -166,6 +166,23 @@ export function Household({ nav }: { nav: Nav }) {
         </Text>
       </Card>
 
+      {state.txns.some((txn) => txn.pot) ? (
+        <View style={{ marginTop: spacing.lg, gap: spacing.md }}>
+          <Text weight="semibold" size={15} align={layout.textAlign}>{t('txnOtherPot')}</Text>
+          {[...new Set(state.txns.flatMap((txn) => txn.pot ? [txn.pot] : []))].map((pot) => (
+            <Card key={pot} style={{ gap: spacing.sm }}>
+              <Text weight="semibold" size={14} align={layout.textAlign}>{pot}</Text>
+              {state.txns.filter((txn) => txn.pot === pot).map((txn) => (
+                <Pressable key={txn.id} accessibilityRole="button" onPress={() => nav.go('edit-txn', txn.id)} style={{ flexDirection: layout.row, justifyContent: 'space-between', gap: spacing.sm }}>
+                  <Text size={12} style={{ flex: 1 }} align={layout.textAlign}>{txn.merchant || t(`cat.${txn.category}`)}</Text>
+                  <Text size={12} color={txn.kind === 'income' ? colors.positive : colors.ink}>{txn.kind === 'income' ? '+' : '−'}{money(txn.amount, txn.currency)}</Text>
+                </Pressable>
+              ))}
+            </Card>
+          ))}
+        </View>
+      ) : null}
+
       <Sheet
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
