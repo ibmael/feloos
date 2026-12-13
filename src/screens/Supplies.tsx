@@ -6,6 +6,7 @@ import { useStore } from '../store';
 import { colors, spacing } from '../theme';
 import { normalizeDigits, readReceiptAmount } from '../lib/receipt';
 import { makeSupplyTransfer } from '../lib/supplyTransfer';
+import { withExternalIntent } from '../lib/externalIntent';
 import { supplyStats } from '../lib/supplies';
 import type { SupplyItem } from '../types';
 import type { Nav } from '../nav';
@@ -116,7 +117,7 @@ export function Supplies({ nav }: { nav: Nav }) {
         </View>
       </Card>
       {exchange ? <Sheet visible onClose={() => setExchange(undefined)} title={t(exchange === 'export' ? 'suppliesShare' : 'suppliesImport')}
-        footer={exchange === 'import' ? <Button label={t('suppliesImport')} disabled={!transferInput.trim()} onPress={applyTransfer} /> : Platform.OS === 'web' ? undefined : <Button label={t('suppliesShare')} onPress={() => { void Share.share({ message: snapshot }).catch(() => {}); }} />}>
+        footer={exchange === 'import' ? <Button label={t('suppliesImport')} disabled={!transferInput.trim()} onPress={applyTransfer} /> : Platform.OS === 'web' ? undefined : <Button label={t('suppliesShare')} onPress={() => { void withExternalIntent(() => Share.share({ message: snapshot })).catch(() => {}); }} />}>
         {exchange === 'export' ? <>
           <Text size={13} align={layout.textAlign}>{t('suppliesShareWarning')}</Text>
           <Field multiline editable={false} value={snapshot} style={{ minHeight: 100, maxHeight: 140 }} />

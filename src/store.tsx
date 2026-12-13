@@ -30,7 +30,7 @@ import type {
   TxnSource,
 } from './types';
 import { detectCategory, type CategoryId } from './lib/categories';
-import { currencyForCountry, formatMoney, formatNumber, type CountryCode, type CurrencyCode } from './lib/money';
+import { convert, currencyForCountry, formatMoney, formatNumber, type CountryCode, type CurrencyCode } from './lib/money';
 import { mergeSupplyTransfer } from './lib/supplyTransfer';
 import { supplyStats } from './lib/supplies';
 import { matchNewDraft } from './lib/captureDedup';
@@ -76,6 +76,7 @@ interface StoreValue {
     setLang: (lang: Lang) => void;
     setCountry: (country: CountryCode, currency?: CurrencyCode) => void;
     setBaseCurrency: (currency: CurrencyCode) => void;
+    changeCurrency: (currency: CurrencyCode, mode: 'convert' | 'relabel') => void;
     updateSettings: (patch: Partial<Settings>) => void;
     setAvatar: (uri: string | null) => void;
     setTheme: (theme: 'system' | 'light' | 'dark') => void;
@@ -203,9 +204,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     }
   },[ready,state.settings,state.budgets,state.txns,state.alertsSeen,t]);
+  // The second argument is the currency the amount was recorded in, never the currency
+  // to print. Everything prints in the settings currency, converted when it differs.
   const money = useCallback(
-    (value: number, currency?: CurrencyCode, opts?: { decimals?: number; bare?: boolean; signed?: boolean }) =>
-      formatMoney(value, currency ?? state.settings.currency, lang, opts),
+    (value: number, recordedIn?: CurrencyCode, opts?: { decimals?: number; bare?: boolean; signed?: boolean }) =>
+      formatMoney(
+        recordedIn && recordedIn !== state.settings.currency ? convert(value, recordedIn, state.settings.currency) : value,
+        state.settings.currency,
+        lang,
+        opts
+      ),
     [lang, state.settings.currency]
   );
   const num = useCallback((value: number, decimals = 2) => formatNumber(value, decimals), []);
@@ -255,6 +263,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const setBaseCurrency = useCallback((currency: CurrencyCode) => {
     setState((prev) => ({ ...prev, settings: { ...prev.settings, currency } }));
+  }, []);
+
+  // Every screen shows one currency. Changing it either converts the amounts already
+  // recorded or keeps their numbers and only relabels them, and nothing else in the app
+  // may hold a second idea of what currency to print.
+  const changeCurrency = useCallback((next: CurrencyCode, mode: 'convert' | 'relabel') => {
+    setState((prev) => {
+      const from = prev.settings.currency;
+      if (from === next) return prev;
+      const value = (amount: number, currency: CurrencyCode) =>
+        mode === 'convert' && currency === from ? Number(convert(amount, from, next).toFixed(2)) : amount;
+      const code = (currency: CurrencyCode) => (currency === from ? next : currency);
+      return {
+        ...prev,
+        settings: { ...prev.settings, currency: next },
+        accounts: prev.accounts.map((account) => ({ ...account, opening: value(account.opening, account.currency), currency: code(account.currency) })),
+        txns: prev.txns.map((txn) => ({ ...txn, amount: value(txn.amount, txn.currency), currency: code(txn.currency) })),
+        budgets: prev.budgets.map((budget) => ({ ...budget, amount: value(budget.amount, budget.currency), currency: code(budget.currency) })),
+        goals: prev.goals.map((goal) => ({ ...goal, target: value(goal.target, goal.currency), saved: value(goal.saved, goal.currency), currency: code(goal.currency) })),
+        recurring: prev.recurring.map((rule) => ({ ...rule, amount: value(rule.amount, rule.currency), currency: code(rule.currency) })),
+        household: { ...prev.household, budget: value(prev.household.budget, prev.household.currency), currency: code(prev.household.currency) },
+        captures: (prev.captures ?? []).map((draft) => ({ ...draft, amount: value(draft.amount, draft.currency), currency: code(draft.currency) })),
+        supplyEvents: (prev.supplyEvents ?? []).map((event) => event.cost !== undefined && event.currency ? { ...event, cost: value(event.cost, event.currency), currency: code(event.currency) } : event),
+      };
+    });
   }, []);
 
   const setAvatar = useCallback((uri: string | null) => {
@@ -342,7 +375,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           budgets: prev.budgets.map((b) =>
             b.id === existing.id
-              ? { ...b, amount: input.amount, category: input.category, alertAt: input.alertAt ?? b.alertAt }
+              ? { ...b, amount: input.amount, currency: prev.settings.currency, category: input.category, alertAt: input.alertAt ?? b.alertAt }
               : b
           ),
         };
@@ -382,7 +415,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const contributeToGoal = useCallback((id: string, amount: number) => {
     setState((prev) => ({
       ...prev,
-      goals: prev.goals.map((g) => (g.id === id ? { ...g, saved: Math.max(0, g.saved + amount) } : g)),
+      goals: prev.goals.map((g) => (g.id === id ? { ...g, saved: Math.max(0, g.saved + convert(amount, prev.settings.currency, g.currency)) } : g)),
     }));
   }, []);
 
@@ -633,6 +666,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setLang,
         setCountry,
         setBaseCurrency,
+        changeCurrency,
         updateSettings,
         setAvatar,
         setTheme,

@@ -179,7 +179,7 @@ export function Voice({ nav }: { nav: Nav }) {
     if (!parsed?.amount || !account) return;
     actions.addTxn({
       amount: parsed.amount,
-      currency: parsed.currency ?? account.currency,
+      currency: parsed.currency ?? state.settings.currency,
       kind: parsed.kind,
       category: parsed.category,
       accountId: account.id,
@@ -267,7 +267,7 @@ export function Voice({ nav }: { nav: Nav }) {
               {t('voiceHeard')}
             </Text>
             <Text weight="bold" size={26} align={layout.textAlign}>
-              {parsed.amount ? money(parsed.amount, parsed.currency ?? account?.currency) : '—'}
+              {parsed.amount ? money(parsed.amount, parsed.currency ?? state.settings.currency) : '—'}
             </Text>
             <View style={{ flexDirection: layout.row, gap: spacing.sm, flexWrap: 'wrap' }}>
               <View style={styles.tag}>

@@ -11,7 +11,7 @@ import { colors, radius, spacing, themedStyles } from '../theme';
 import { Avatar, Button, Card, Field, CountryBadge, Header, Screen, Sheet, Text, useLayout, type IconName } from '../components/ui';
 import { pickAvatar } from '../lib/avatar';
 import { useStore } from '../store';
-import { CURRENCIES, COUNTRIES, CURRENCY_CODES, type CountryCode, type CurrencyCode } from '../lib/money';
+import { CURRENCIES, COUNTRIES, CURRENCY_CODES, currencyForCountry, type CountryCode, type CurrencyCode } from '../lib/money';
 import type { Nav } from '../nav';
 import type { Lang } from '../i18n';
 
@@ -20,6 +20,7 @@ export function Settings({ nav }: { nav: Nav }) {
   const layout = useLayout();
   const [langSheet, setLangSheet] = useState(false);
   const [countrySheet, setCountrySheet] = useState(false);
+  const [currencyPrompt, setCurrencyPrompt] = useState<CountryCode | null>(null);
   const [exportSheet, setExportSheet] = useState(false);
   const [pendingBackup,setPendingBackup]=useState<AppState>();
   const [fileIssue,setFileIssue]=useState(false);
@@ -292,8 +293,10 @@ export function Settings({ nav }: { nav: Nav }) {
               <Pressable
                 key={code}
                 onPress={() => {
-                  actions.setCountry(code);
+                  const target = currencyForCountry(code);
                   setCountrySheet(false);
+                  if (target !== settings.currency) setCurrencyPrompt(code);
+                  else actions.setCountry(code);
                 }}
                 style={[styles.option, active && { borderColor: colors.primary, backgroundColor: colors.primaryFaint }]}
               >
@@ -307,6 +310,36 @@ export function Settings({ nav }: { nav: Nav }) {
               </Pressable>
             );
           })}
+        </View>
+      </Sheet>
+
+      <Sheet visible={currencyPrompt !== null} onClose={() => setCurrencyPrompt(null)} title={t('currencyChangeTitle')}>
+        <View style={{ gap: spacing.md }}>
+          <Text size={13} color={colors.inkSoft}>
+            {currencyPrompt === null ? '' : t('currencyChangeBody', { from: settings.currency, to: currencyForCountry(currencyPrompt) })}
+          </Text>
+          <Button
+            label={t('currencyConvert', { to: currencyPrompt === null ? '' : currencyForCountry(currencyPrompt) })}
+            onPress={() => {
+              if (currencyPrompt === null) return;
+              const target = currencyForCountry(currencyPrompt);
+              actions.changeCurrency(target, 'convert');
+              actions.setCountry(currencyPrompt);
+              setCurrencyPrompt(null);
+            }}
+          />
+          <Button
+            variant="soft"
+            label={t('currencyKeep')}
+            onPress={() => {
+              if (currencyPrompt === null) return;
+              const target = currencyForCountry(currencyPrompt);
+              actions.changeCurrency(target, 'relabel');
+              actions.setCountry(currencyPrompt);
+              setCurrencyPrompt(null);
+            }}
+          />
+          <Button variant="ghost" label={t('cancel')} onPress={() => setCurrencyPrompt(null)} />
         </View>
       </Sheet>
 

@@ -9,6 +9,7 @@ import { parseBankMessage, type ParsedMessage } from '../lib/parseBankMessage';
 import { dayLabel } from '../lib/dates';
 import { CURRENCIES } from '../lib/money';
 import type { Nav } from '../nav';
+import { withExternalIntent } from '../lib/externalIntent';
 
 export function Capture({ nav }: { nav: Nav }) {
   const { state, t, lang, money, actions } = useStore();
@@ -38,7 +39,7 @@ export function Capture({ nav }: { nav: Nav }) {
   const requestSms = async () => {
     if (!smsAvailable || Platform.OS !== 'android') return;
     if (smsBlocked) {
-      void Linking.openSettings().catch(() => {});
+      void withExternalIntent(() => Linking.openSettings()).catch(() => {});
       return;
     }
     try {

@@ -9,6 +9,7 @@ import { parseExpenseSentence } from '../lib/parseExpense';
 import { CURRENCIES, parseAmount, type CurrencyCode } from '../lib/money';
 import type { Capture, Txn } from '../types';
 import type { Nav } from '../nav';
+import { convert } from '../lib/money';
 
 export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: Nav; capture?: Capture; savedTxn?: Txn; focusAmount?: boolean }) {
   const { state, t, lang, actions } = useStore();
@@ -16,8 +17,8 @@ export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: N
   const original = capture ?? savedTxn;
   const isReview = Boolean(original);
   const [kind, setKind] = useState<Txn['kind']>(original?.kind ?? 'expense');
-  const [digits, setDigits] = useState(original ? String(original.amount) : '');
-  const [entryCurrency, setEntryCurrency] = useState<CurrencyCode | undefined>(original?.currency);
+  const [digits, setDigits] = useState(original ? String(convert(original.amount, original.currency, state.settings.currency)) : '');
+  const [entryCurrency, setEntryCurrency] = useState<CurrencyCode | undefined>(original ? state.settings.currency : undefined);
   const [category, setCategory] = useState<CategoryId>(original?.category ?? 'food');
   const matches = capture ? state.accounts.filter((a) => a.currency === capture.currency) : [];
   const [accountId, setAccountId] = useState(savedTxn?.accountId ?? (capture ? (matches.length === 1 ? matches[0].id : '') : state.accounts[0]?.id ?? ''));
@@ -54,7 +55,7 @@ export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: N
     if (!amount || !account) return;
     const input = {
       amount,
-      currency: entryCurrency ?? account.currency,
+      currency: entryCurrency ?? state.settings.currency,
       kind,
       category: kind === 'withdrawal' ? 'other' as const : category,
       accountId: account.id,
@@ -121,7 +122,7 @@ export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: N
 
         <Card style={{ gap: spacing.sm }}>
           <Text size={12} color={colors.muted} align={layout.textAlign}>
-            {entryCurrency ? entryCurrency : account ? `${CURRENCIES[account.currency].code} · ${account.name}` : ''}
+            {entryCurrency ?? state.settings.currency}{account ? ` · ${account.name}` : ''}
           </Text>
           <Field
             value={digits}
@@ -233,7 +234,7 @@ export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: N
                 >
                   <View style={[styles.dot, { backgroundColor: acc.color }]} />
                   <Text size={12} weight={active ? 'semibold' : 'medium'} color={active ? colors.primary : colors.inkSoft}>
-                    {acc.name} · {acc.currency}
+                    {acc.name}
                   </Text>
                 </Pressable>
               );

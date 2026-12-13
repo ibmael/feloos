@@ -38,8 +38,8 @@ export const en = {
   backupDone: 'Backup restored',
   backupReplace: 'This file has {count} transactions and will replace your current data. Reminders need to be enabled again.',
   lockTitle: 'Feloos is locked',
-  lockBody: 'Use your phone’s fingerprint or screen lock. Feloos does not set a separate password.',
-  lockRetry: 'Could not unlock. Try your device credentials.',
+  lockBody: 'Unlock with your fingerprint or screen lock.',
+  lockRetry: 'That did not unlock. Try again.',
   lockUnlock: 'Unlock Feloos',
   lockSetDevice: 'Set a screen lock on your phone first.',
   lockNoChange: 'App lock was not changed.',
@@ -367,6 +367,10 @@ export const en = {
   ratesEdit: 'Edit rates',
   chooseLanguage: 'App language',
   chooseCurrency: 'Main currency',
+  currencyChangeTitle: 'Change currency',
+  currencyChangeBody: 'Feloos will show {to} instead of {from}. What about the amounts already entered?',
+  currencyConvert: 'Convert them to {to}',
+  currencyKeep: 'Keep the numbers as they are',
 
   // categories
   'cat.food': 'Food & dining',
