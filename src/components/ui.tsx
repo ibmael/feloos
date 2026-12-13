@@ -254,6 +254,9 @@ export function Chip({
   const fg = active || tone === 'primary' ? colors.primary : colors.inkSoft;
   return (
     <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={onPress ? label : undefined}
+      accessibilityState={onPress && active !== undefined ? { selected: active } : undefined}
       onPress={onPress}
       style={[styles.chip, { backgroundColor: bg, borderColor: active ? colors.primarySoft : colors.border, flexDirection: layout.row }]}
     >

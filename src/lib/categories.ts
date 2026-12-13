@@ -15,7 +15,9 @@ export type CategoryId =
   | 'installments'
   | 'other'
   | 'salary'
-  | 'gift';
+  | 'gift'
+  | 'personTransfer'
+  | 'unsortedIncome';
 
 export interface Category {
   id: CategoryId;
@@ -101,6 +103,8 @@ export const CATEGORIES: Category[] = [
     en: ['gift', 'bonus', 'refund', 'cashback'],
     ar: ['هدية', 'مكافأة', 'مكافاه', 'استرداد', 'كاش باك'],
   },
+  { id: 'personTransfer', icon: 'account-arrow-left-outline', color: '#0E7490', tint: '#E6F3F7', income: true, en: [], ar: [] },
+  { id: 'unsortedIncome', icon: 'tray-arrow-down', color: '#657787', tint: '#EFF2F5', income: true, en: [], ar: [] },
 ];
 
 export const CATEGORY_MAP: Record<CategoryId, Category> = CATEGORIES.reduce(

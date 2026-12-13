@@ -50,6 +50,7 @@ export interface NewTxnInput {
   date?: string;
   source?: TxnSource;
   household?: boolean;
+  pot?: string;
 }
 
 interface StoreValue {
@@ -72,6 +73,7 @@ interface StoreValue {
     setTheme: (theme: 'system' | 'light' | 'dark') => void;
     addTxn: (input: NewTxnInput) => Txn;
     removeTxn: (id: string) => void;
+    updateTxn: (id: string, input: NewTxnInput) => void;
     upsertBudget: (input: { id?: string; category: CategoryId; amount: number; alertAt?: number }) => void;
     removeBudget: (id: string) => void;
     addGoal: (input: { name: string; emoji?: string; target: number; saved?: number }) => void;
@@ -419,7 +421,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const match = matchNewDraft(draft, captureSignatures);
         captureSignatures = match.recent;
         if (match.duplicate) continue;
-        next.push({ ...draft, category: draft.kind === 'income' ? 'salary' : detectCategory(draft.merchant ?? '') ?? 'other' });
+        next.push({ ...draft, category: draft.kind === 'income' ? (draft.incomeClass === 'salary' || draft.incomeClass === 'personTransfer' ? draft.incomeClass : 'unsortedIncome') : detectCategory(draft.merchant ?? '') ?? 'other' });
       }
       if (!addedIds.length) return prev;
       return {
@@ -451,8 +453,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         createdAt,
         source: capture.channel,
         household: false,
+        pot: input.pot?.trim().slice(0, 50) || undefined,
       };
       return { ...prev, txns: [txn, ...prev.txns], captures: prev.captures.filter((item) => item.id !== id) };
+    });
+  }, []);
+
+  const updateTxn = useCallback((id: string, input: NewTxnInput) => {
+    setState((prev) => {
+      if (!input.currency || !Number.isFinite(input.amount) || input.amount <= 0 || !prev.accounts.some((a) => a.id === input.accountId)) return prev;
+      return { ...prev, txns: prev.txns.map((txn) => {
+        if (txn.id !== id) return txn;
+        return {
+          ...txn, amount: input.amount, currency: input.currency!, kind: input.kind ?? txn.kind,
+          accountId: input.accountId!, category: input.category, note: input.note ?? '',
+          merchant: input.merchant?.trim() || undefined, pot: input.pot?.trim().slice(0, 50) || undefined,
+        };
+      }) };
     });
   }, []);
 
@@ -506,6 +523,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setTheme,
         addTxn,
         removeTxn,
+        updateTxn,
         upsertBudget,
         removeBudget,
         addGoal,
@@ -524,7 +542,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [
       state, ready, lang, t, toast, money, num,
       completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar, setTheme,
-      addTxn, removeTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
+      addTxn, removeTxn, updateTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
       addAccount, removeAccount, updateHousehold, addMember, removeMember, eraseAll,
       showToast, dismissToast, syncCaptures, acceptCapture, ignoreCapture, captureStatus, openCaptureSettingsAction,
     ]

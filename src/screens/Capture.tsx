@@ -6,6 +6,7 @@ import { colors, radius, spacing, type as typeScale, themedStyles } from '../the
 import { Button, Card, Chip, Header, Screen, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { parseBankMessage, type ParsedMessage } from '../lib/parseBankMessage';
+import { dayLabel } from '../lib/dates';
 import { CURRENCIES } from '../lib/money';
 import type { Nav } from '../nav';
 
@@ -30,8 +31,9 @@ export function Capture({ nav }: { nav: Nav }) {
   useEffect(() => {
     refresh();
     const subscription = AppState.addEventListener('change', (next) => { if (next === 'active') refresh(); });
-    return () => subscription.remove();
-  }, [refresh]);
+    const timer = setInterval(() => { if (Platform.OS === 'android' && AppState.currentState === 'active') syncCaptures(); }, 3000);
+    return () => { subscription.remove(); clearInterval(timer); };
+  }, [refresh, syncCaptures]);
 
   const requestSms = async () => {
     if (!smsAvailable) return;
@@ -48,6 +50,7 @@ export function Capture({ nav }: { nav: Nav }) {
     }
   };
   const pending = state.captures;
+  const capturedHistory = state.txns.filter((txn) => txn.source === 'sms' || txn.source === 'notification');
 
   const read = (value?: string) => {
     const source = value ?? text;
@@ -129,10 +132,10 @@ export function Capture({ nav }: { nav: Nav }) {
             <View key={item.id} style={[styles.captureRow, { flexDirection: layout.row, borderColor: colors.border }]}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text weight="bold" size={17} align={layout.textAlign}>
-                  {money(item.amount, item.currency ?? state.settings.currency)}
+                  {item.kind === 'income' ? '+' : '−'}{money(item.amount, item.currency)}
                 </Text>
                 <Text size={12} color={colors.inkSoft} align={layout.textAlign} numberOfLines={1}>
-                  {item.merchant ?? t('captureNoMerchant')}
+                  {item.merchant ?? t(`cat.${item.category}`)}
                 </Text>
                 <Text size={11} color={colors.faint} align={layout.textAlign}>
                   {item.source} · {t(item.channel === 'sms' ? 'captureSmsLabel' : 'capturePushLabel')}
@@ -161,6 +164,23 @@ export function Capture({ nav }: { nav: Nav }) {
           </Text>
         </Card>
       )}
+
+      {capturedHistory.length ? (
+        <Card style={{ marginTop: spacing.md, gap: spacing.md }}>
+          <Text weight="semibold" size={14} align={layout.textAlign}>{t('captureHistory')}</Text>
+          {capturedHistory.map((txn) => (
+            <Pressable key={txn.id} accessibilityRole="button" accessibilityLabel={`${t('editTxnTitle')}: ${txn.merchant || t(`cat.${txn.category}`)}`} onPress={() => nav.go('edit-txn', txn.id)}
+              style={[styles.captureRow, { flexDirection: layout.row, borderColor: colors.border }]}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text weight="semibold" size={14} align={layout.textAlign}>{txn.merchant || t(`cat.${txn.category}`)}</Text>
+                <Text size={11} color={colors.muted} align={layout.textAlign}>{dayLabel(txn.date, lang)} · {txn.pot || t('txnPersonal')}</Text>
+              </View>
+              <Text weight="semibold" size={13} color={txn.kind === 'income' ? colors.positive : colors.ink}>{txn.kind === 'income' ? '+' : '−'}{money(txn.amount, txn.currency)}</Text>
+              <MaterialCommunityIcons name="pencil-outline" size={17} color={colors.primary} />
+            </Pressable>
+          ))}
+        </Card>
+      ) : null}
 
       <Card style={{ marginTop: spacing.md, gap: spacing.sm, backgroundColor: colors.primaryFaint, borderColor: colors.primaryFaint }}>
         <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>

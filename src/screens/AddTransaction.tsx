@@ -1,32 +1,39 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import { Card, Chip, Field, Text, useLayout } from '../components/ui';
+import { Button, Card, Chip, Field, Sheet, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { CATEGORIES, categoryColor, categoryIcon, categoryTint, SPEND_CATEGORIES, INCOME_CATEGORIES, type CategoryId } from '../lib/categories';
 import { parseExpenseSentence } from '../lib/parseExpense';
 import { CURRENCIES, parseAmount, type CurrencyCode } from '../lib/money';
-import type { Capture } from '../types';
+import type { Capture, Txn } from '../types';
 import type { Nav } from '../nav';
 
-export function AddTransaction({ nav, capture }: { nav: Nav; capture?: Capture }) {
+export function AddTransaction({ nav, capture, savedTxn }: { nav: Nav; capture?: Capture; savedTxn?: Txn }) {
   const { state, t, lang, actions } = useStore();
   const layout = useLayout();
-  const [kind, setKind] = useState<'expense' | 'income' | 'withdrawal'>(capture?.kind ?? 'expense');
-  const [digits, setDigits] = useState(capture ? String(capture.amount) : '');
-  const [captureCurrency, setCaptureCurrency] = useState<CurrencyCode | undefined>(capture?.currency);
-  const [category, setCategory] = useState<CategoryId>(capture?.category ?? 'food');
-  const [accountId, setAccountId] = useState((capture ? state.accounts.find((a) => a.currency === capture.currency) : state.accounts[0])?.id ?? '');
-  const [note, setNote] = useState(capture?.source ?? '');
-  const [merchant, setMerchant] = useState(capture?.merchant ?? '');
+  const original = capture ?? savedTxn;
+  const isReview = Boolean(original);
+  const [kind, setKind] = useState<Txn['kind']>(original?.kind ?? 'expense');
+  const [digits, setDigits] = useState(original ? String(original.amount) : '');
+  const [entryCurrency, setEntryCurrency] = useState<CurrencyCode | undefined>(original?.currency);
+  const [category, setCategory] = useState<CategoryId>(original?.category ?? 'food');
+  const matches = capture ? state.accounts.filter((a) => a.currency === capture.currency) : [];
+  const [accountId, setAccountId] = useState(savedTxn?.accountId ?? (capture ? (matches.length === 1 ? matches[0].id : '') : state.accounts[0]?.id ?? ''));
+  const [note, setNote] = useState(savedTxn?.note ?? capture?.source ?? '');
+  const [merchant, setMerchant] = useState(original?.merchant ?? '');
+  const [outside, setOutside] = useState(Boolean(savedTxn?.pot));
+  const [pot, setPot] = useState(savedTxn?.pot ?? '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const pots = [...new Set(state.txns.flatMap((txn) => txn.pot ? [txn.pot] : []))];
   const [quick, setQuick] = useState('');
   const [parsedHint, setParsedHint] = useState<string | null>(null);
 
   const amount = /^[0-9٠-٩۰-۹]+(?:[.,٫][0-9٠-٩۰-۹]{1,2})?$/.test(digits) ? parseAmount(digits.replace(',', '.')) ?? 0 : 0;
   const isWithdrawal = kind === 'withdrawal';
   const categories = kind === 'expense' ? SPEND_CATEGORIES : INCOME_CATEGORIES;
-  const account = state.accounts.find((a) => a.id === accountId) ?? (capture ? undefined : state.accounts[0]);
+  const account = state.accounts.find((a) => a.id === accountId) ?? (isReview ? undefined : state.accounts[0]);
 
   const readQuick = () => {
     if (!quick.trim()) return;
@@ -47,22 +54,26 @@ export function AddTransaction({ nav, capture }: { nav: Nav; capture?: Capture }
     if (!amount || !account) return;
     const input = {
       amount,
-      currency: captureCurrency ?? account.currency,
+      currency: entryCurrency ?? account.currency,
       kind,
       category: kind === 'withdrawal' ? 'other' as const : category,
       accountId: account.id,
       note,
-      merchant: merchant || (!capture ? note : '') || undefined,
+      merchant: merchant.trim() || (!isReview ? note : '') || undefined,
+      pot: outside ? pot.trim() : undefined,
       source: quick.trim() ? 'voice' as const : 'manual' as const,
     };
-    if (capture) {
+    if (savedTxn) {
+      actions.updateTxn(savedTxn.id, input);
+      actions.showToast({ tone: 'info', title: t('captureAddedToast') });
+    } else if (capture) {
       actions.acceptCapture(capture.id, input);
       actions.showToast({ tone: 'info', title: t('captureAddedToast') });
     } else actions.addTxn(input);
     nav.back();
   };
 
-  const disabled = !Number.isFinite(amount) || amount <= 0 || amount >= 100_000_000 || !account;
+  const disabled = !Number.isFinite(amount) || amount <= 0 || amount >= 100_000_000 || !account || (outside && !pot.trim());
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
@@ -71,9 +82,10 @@ export function AddTransaction({ nav, capture }: { nav: Nav; capture?: Capture }
           <MaterialCommunityIcons name="close" size={20} color={colors.ink} />
         </Pressable>
         <Text weight="semibold" size={16} style={{ flex: 1 }} align="center">
-          {capture ? t('captureReview') : kind === 'expense' ? t('addExpenseTitle') : kind === 'income' ? t('addIncomeTitle') : t('addWithdrawalTitle')}
+          {savedTxn ? t('editTxnTitle') : capture ? t('captureReview') : kind === 'expense' ? t('addExpenseTitle') : kind === 'income' ? t('addIncomeTitle') : t('addWithdrawalTitle')}
         </Text>
         <Pressable
+          accessibilityRole="button" accessibilityLabel={t('save')} accessibilityState={{ disabled }}
           onPress={disabled ? undefined : save}
           style={[
             styles.saveBtn,
@@ -95,7 +107,7 @@ export function AddTransaction({ nav, capture }: { nav: Nav; capture?: Capture }
                 key={option}
                 onPress={() => {
                   setKind(option);
-                  setCategory(option === 'expense' ? 'food' : option === 'income' ? 'salary' : 'other');
+                  if (option !== kind) setCategory(option === 'expense' ? 'other' : option === 'income' ? 'unsortedIncome' : 'other');
                 }}
                 style={[styles.segment, active && styles.segmentActive]}
               >
@@ -109,7 +121,7 @@ export function AddTransaction({ nav, capture }: { nav: Nav; capture?: Capture }
 
         <Card style={{ gap: spacing.sm }}>
           <Text size={12} color={colors.muted} align={layout.textAlign}>
-            {captureCurrency ? captureCurrency : account ? `${CURRENCIES[account.currency].code} · ${account.name}` : ''}
+            {entryCurrency ? entryCurrency : account ? `${CURRENCIES[account.currency].code} · ${account.name}` : ''}
           </Text>
           <Field
             value={digits}
@@ -124,11 +136,11 @@ export function AddTransaction({ nav, capture }: { nav: Nav; capture?: Capture }
           />
         </Card>
 
-        {capture ? (
+        {isReview ? (
           <>
             <View style={{ flexDirection: layout.row, gap: spacing.sm, flexWrap: 'wrap' }}>
               {(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => (
-                <Chip key={code} label={code} active={captureCurrency === code} onPress={() => setCaptureCurrency(code)} />
+                <Chip key={code} label={code} active={entryCurrency === code} onPress={() => setEntryCurrency(code)} />
               ))}
             </View>
             <Field label={t('captureMerchant')} value={merchant} onChangeText={setMerchant} />
@@ -227,9 +239,31 @@ export function AddTransaction({ nav, capture }: { nav: Nav; capture?: Capture }
           </View>
         </View>
 
+        {isReview ? (
+          <Card style={{ gap: spacing.sm }}>
+            <Text weight="semibold" size={14} align={layout.textAlign}>{t('txnPot')}</Text>
+            <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm }}>
+              <Chip label={t('txnPersonal')} active={!outside} onPress={() => setOutside(false)} />
+              <Chip label={t('txnOtherPot')} active={outside} onPress={() => setOutside(true)} />
+            </View>
+            {outside ? (
+              <>
+                <Text size={12} color={colors.muted} align={layout.textAlign}>{t('txnPotHint')}</Text>
+                <Field label={t('txnPotName')} value={pot} onChangeText={setPot} maxLength={50} />
+                {pots.length ? <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm }}>
+                  {pots.map((name) => <Chip key={name} label={name} active={name === pot} onPress={() => setPot(name)} />)}
+                </View> : null}
+              </>
+            ) : null}
+          </Card>
+        ) : null}
         <Field label={t('note')} placeholder={t('notePlaceholder')} value={note} onChangeText={setNote} />
+        {savedTxn ? <Button label={t('delete')} variant="ghost" icon="trash-can-outline" onPress={() => setConfirmDelete(true)} /> : null}
       </ScrollView>
-
+      {savedTxn ? <Sheet title={t('txnDeleteTitle')} visible={confirmDelete} onClose={() => setConfirmDelete(false)}
+        footer={<Button label={t('delete')} onPress={() => { actions.removeTxn(savedTxn.id); nav.back(); }} />}>
+        <Text size={13} align={layout.textAlign}>{t('txnDeleteBody')}</Text>
+      </Sheet> : null}
     </View>
   );
 }

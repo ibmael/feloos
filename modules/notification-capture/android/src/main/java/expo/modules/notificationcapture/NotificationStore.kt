@@ -20,7 +20,7 @@ internal object NotificationStore {
     items.put(JSONObject().put("id", id).put("postedAt", postedAt)
       .put("channel", channel).put("amount", match.amount).put("currency", match.currency).put("kind", match.kind)
       .put("merchant", match.merchant ?: JSONObject.NULL).put("source", match.source)
-      .put("card", match.card ?: JSONObject.NULL))
+      .put("card", match.card ?: JSONObject.NULL).put("incomeClass", match.incomeClass ?: JSONObject.NULL))
     val trimmed = JSONArray()
     for (index in maxOf(0, items.length() - MAX_ITEMS) until items.length()) trimmed.put(items.get(index))
     prefs(context).edit().remove("pending").putString(KEY, trimmed.toString()).apply()

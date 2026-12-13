@@ -16,8 +16,10 @@ export function txnAmount(state: AppState, txn: Txn): number {
   return toBase(state, txn.amount, txn.currency);
 }
 
+export function isPersonal(txn: Txn): boolean { return !txn.pot; }
+
 export function txnsIn(state: AppState, range: Range): Txn[] {
-  return state.txns.filter((t) => inRange(t.date, range));
+  return state.txns.filter((t) => isPersonal(t) && inRange(t.date, range));
 }
 
 export function spendTotal(state: AppState, range: Range): number {
@@ -190,8 +192,8 @@ export function accountBalance(state: AppState, accountId: string): number {
   const account = state.accounts.find((a) => a.id === accountId);
   if (!account) return 0;
   return state.txns
-    .filter((t) => t.accountId === accountId)
-    .reduce((sum, t) => sum + (t.kind === 'expense' ? -t.amount : t.amount), account.opening);
+    .filter((t) => isPersonal(t) && t.accountId === accountId)
+    .reduce((sum, t) => sum + (t.kind === 'income' ? 1 : -1) * convert(t.amount, t.currency, account.currency), account.opening);
 }
 
 export function netWorth(state: AppState): number {
