@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, shadow, spacing, themedStyles } from '../theme';
 import { Button, Card, CountryBadge, Field, Text, useLayout } from '../components/ui';
@@ -7,9 +8,12 @@ import { useStore } from '../store';
 import { CURRENCIES, COUNTRIES, currencyForCountry, type CountryCode, type CurrencyCode } from '../lib/money';
 import type { Lang } from '../i18n';
 
+const MIN_BOTTOM_INSET = 40;
+
 export function Onboarding() {
   const { t, lang, actions, state } = useStore();
   const layout = useLayout();
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
   const [country, setCountry] = useState<CountryCode>(state.settings.country);
   const [name, setName] = useState('');
@@ -31,7 +35,14 @@ export function Onboarding() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingTop: spacing.lg + insets.top, paddingBottom: spacing.lg + Math.max(insets.bottom, MIN_BOTTOM_INSET) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.progressRow}>
           {Array.from({ length: totalSteps }).map((_, index) => (
             <View
@@ -41,20 +52,22 @@ export function Onboarding() {
           ))}
         </View>
 
+        <View style={styles.top}>
+        <View style={styles.body}>
         {step === 0 ? (
-          <View style={{ gap: spacing.xl }}>
+          <View style={{ gap: spacing.lg }}>
             <View style={styles.logo}>
               <MaterialCommunityIcons name="wallet" size={30} color={colors.white} />
             </View>
             <View style={{ gap: spacing.sm }}>
-              <Text weight="bold" size={28} align={layout.textAlign} style={{ lineHeight: 38 }}>
+              <Text weight="bold" size={26} align={layout.textAlign} style={{ lineHeight: 34 }}>
                 {t('obWelcome')}
               </Text>
               <Text size={15} color={colors.muted} align={layout.textAlign}>
                 {t('obWelcomeSub')}
               </Text>
             </View>
-            <View style={{ gap: spacing.md }}>
+            <View style={{ gap: spacing.sm }}>
               <Text weight="semibold" size={15} align={layout.textAlign}>
                 {t('obLangTitle')}
               </Text>
@@ -156,7 +169,7 @@ export function Onboarding() {
         ) : null}
 
         {step === 3 ? (
-          <View style={{ gap: spacing.lg }}>
+          <View style={{ gap: spacing.md }}>
             <View style={{ gap: 4 }}>
               <Text weight="bold" size={24} align={layout.textAlign}>
                 {t('obReady')}
@@ -165,7 +178,7 @@ export function Onboarding() {
                 {t('obReadySub')}
               </Text>
             </View>
-            <View style={{ gap: spacing.md }}>
+            <View style={{ gap: spacing.sm }}>
               {[
                 { icon: 'microphone-outline' as const, label: t('voiceEntry') },
                 { icon: 'chart-donut' as const, label: t('tabReports') },
@@ -183,32 +196,34 @@ export function Onboarding() {
             </View>
           </View>
         ) : null}
-      </ScrollView>
+        </View>
+        </View>
 
-      <View style={[styles.footer, { flexDirection: layout.row }]}>
-        {step > 0 ? (
-          <Button label={t('back')} variant="ghost" onPress={() => setStep(step - 1)} style={{ flex: 1 }} />
-        ) : null}
-        <Button
-          label={step === 3 ? t('obReady') : t('next')}
-          onPress={() => (step === 3 ? finish() : setStep(step + 1))}
-          style={{ flex: 2 }}
-          icon={step === 3 ? 'arrow-right' : undefined}
-        />
-      </View>
+          <View style={[styles.actions, { flexDirection: layout.row }]}>
+            {step > 0 ? (
+              <Button label={t('back')} variant="ghost" onPress={() => setStep(step - 1)} style={{ flex: 1 }} />
+            ) : null}
+            <Button
+              label={step === 3 ? t('obReady') : t('next')}
+              onPress={() => (step === 3 ? finish() : setStep(step + 1))}
+              style={{ flex: 2 }}
+              icon={step === 3 ? 'arrow-right' : undefined}
+            />
+          </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  scroll: { padding: spacing.xl, paddingTop: spacing.xxl, gap: spacing.xl, flexGrow: 1 },
+  scroll: { paddingHorizontal: spacing.lg, gap: spacing.md, flexGrow: 1 },
   progressRow: { flexDirection: 'row', gap: 6 },
   progressDot: { height: 4, borderRadius: 2 },
   logo: {
-    width: 62,
-    height: 62,
-    borderRadius: 20,
+    width: 54,
+    height: 54,
+    borderRadius: 18,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -216,7 +231,7 @@ const styles = themedStyles(() => StyleSheet.create({
   },
   langCard: {
     flex: 1,
-    padding: spacing.lg,
+    padding: spacing.md,
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
@@ -233,11 +248,11 @@ const styles = themedStyles(() => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  footer: {
-    padding: spacing.lg,
+  scrollView: { flex: 1, minHeight: 0 },
+  top: { flex: 1, justifyContent: 'center', gap: spacing.md },
+  body: { gap: spacing.lg },
+  actions: {
     gap: spacing.md,
-    backgroundColor: colors.canvas,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    paddingTop: spacing.md,
   },
 }));

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { BackHandler, Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { BackHandler, Image, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import {
   Cairo_400Regular,
@@ -16,7 +16,7 @@ import {
   Inter_600SemiBold,
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+
 import { colors, setScheme, spacing, themedStyles } from './src/theme';
 import { StoreProvider, useStore } from './src/store';
 import { TabBar, type TabId } from './src/components/TabBar';
@@ -51,9 +51,7 @@ try {
 function Splash() {
   return (
     <View style={styles.splash}>
-      <View style={styles.logo}>
-        <MaterialCommunityIcons name="wallet" size={34} color={colors.white} />
-      </View>
+      <Image source={require('./assets/icon.png')} style={styles.logoImage} />
       <Text weight="bold" size={30} style={{ letterSpacing: -0.5, marginTop: spacing.lg }}>
         Feloos
       </Text>
@@ -100,9 +98,9 @@ function Root() {
   if (!ready) return <Splash />;
   if (!state.settings.onboarded) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <View style={styles.container}>
         <Onboarding />
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -143,7 +141,7 @@ function Root() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <View style={styles.container} key={scheme}>
-        <FadeIn key={route} offset={6}>
+        <FadeIn key={route} offset={6} style={{ flex: 1 }}>
           {screen()}
         </FadeIn>
       </View>
@@ -192,7 +190,7 @@ export default function App() {
   }
 
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StoreProvider>
         <StatusBar style="dark" />
         <Root />
@@ -212,6 +210,7 @@ const styles = themedStyles(() => StyleSheet.create({
     gap: spacing.md,
   },
   credit: { position: 'absolute', bottom: 56 },
+  logoImage: { width: 76, height: 76, borderRadius: 22 },
   logo: {
     width: 76,
     height: 76,

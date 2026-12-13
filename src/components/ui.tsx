@@ -69,7 +69,7 @@ export function Screen({
   footer?: React.ReactNode;
 }) {
   const body = (
-    <View style={[{ paddingHorizontal: padded ? spacing.lg : 0, paddingBottom: spacing.xxxl + spacing.xxl }, contentStyle]}>
+    <View style={[{ flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: padded ? spacing.lg : 0, paddingBottom: scroll ? spacing.xxxl + spacing.xxl : 0 }, contentStyle]}>
       {children}
     </View>
   );
@@ -139,7 +139,7 @@ export function Header({
             {subtitle}
           </Text>
         ) : null}
-        <Text weight="bold" size={large ? 26 : 20} align={layout.textAlign}>
+        <Text weight="bold" size={large ? 26 : 20} align={layout.textAlign} style={large ? { lineHeight: 38 } : undefined}>
           {title}
         </Text>
       </View>
@@ -220,17 +220,16 @@ export function Button({
       style={[
         styles.button,
         {
-          backgroundColor: palette.bg,
-          borderColor: palette.border,
+          backgroundColor: disabled ? colors.cardMuted : palette.bg,
+          borderColor: disabled ? colors.borderStrong : palette.border,
           flexDirection: layout.row,
-          opacity: disabled ? 0.45 : 1,
         },
         style as ViewStyle,
       ]}
     >
-      {loading ? <ActivityIndicator size="small" color={palette.fg} /> : null}
-      {icon && !loading ? <MaterialCommunityIcons name={icon} size={18} color={palette.fg} /> : null}
-      <Text weight="semibold" size={15} color={palette.fg}>
+      {loading ? <ActivityIndicator size="small" color={disabled ? colors.faint : palette.fg} /> : null}
+      {icon && !loading ? <MaterialCommunityIcons name={icon} size={18} color={disabled ? colors.faint : palette.fg} /> : null}
+      <Text weight="semibold" size={15} color={disabled ? colors.faint : palette.fg}>
         {label}
       </Text>
     </PressScale>

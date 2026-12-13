@@ -32,7 +32,7 @@ export function Ask({ nav }: { nav: Nav }) {
   return (
     <Screen scroll={false}>
       <Header title={t('askTitle')} subtitle={t('askSub')} onBack={nav.back} large />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 140, gap: spacing.md }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 140, gap: spacing.md }} showsVerticalScrollIndicator={false}>
         {turns.length === 0 ? (
           <Card style={{ gap: spacing.md, backgroundColor: colors.primaryFaint, borderColor: colors.primaryFaint }}>
             <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
@@ -98,11 +98,13 @@ export function Ask({ nav }: { nav: Nav }) {
             </View>
           ))
         )}
-        <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm }}>
-          {suggestions.slice(0, 3).map((item) => (
-            <Chip key={item} label={item} onPress={() => ask(item)} />
-          ))}
-        </View>
+        {turns.length > 0 ? (
+          <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm }}>
+            {suggestions.slice(0, 3).map((item) => (
+              <Chip key={item} label={item} onPress={() => ask(item)} />
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={[styles.composer, { flexDirection: layout.row }]}>
