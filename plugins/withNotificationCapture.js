@@ -3,7 +3,7 @@
  * service is guarded by BIND_NOTIFICATION_LISTENER_SERVICE, so only the system
  * can bind it, and only after the user grants notification access.
  */
-const { withAndroidManifest, withDangerousMod } = require('expo/config-plugins');
+const { withAndroidManifest, withDangerousMod, withGradleProperties } = require('expo/config-plugins');
 const fs = require('fs');
 const path = require('path');
 
@@ -32,8 +32,30 @@ function withChimeKeepRule(config) {
   ]);
 }
 
+/**
+ * The chime is a raw resource named only from JavaScript. Resource shrinking has no
+ * compiled reference to it and drops it, which makes the app fall back to the system
+ * sound with no error, so shrinking stays off for this app.
+ */
+function withResourceShrinkingOff(config) {
+  return withDangerousMod(config, [
+    'android',
+    async (cfg) => {
+      const file = path.join(cfg.modRequest.platformProjectRoot, 'gradle.properties');
+      const key = 'android.enableShrinkResourcesInReleaseBuilds';
+      const body = fs.readFileSync(file, 'utf8');
+      const next = body.match(new RegExp('^' + key + '=.*$', 'm'))
+        ? body.replace(new RegExp('^' + key + '=.*$', 'm'), key + '=false')
+        : body.trimEnd() + '\n' + key + '=false\n';
+      fs.writeFileSync(file, next);
+      return cfg;
+    },
+  ]);
+}
+
 module.exports = function withNotificationCapture(config) {
   config = withChimeKeepRule(config);
+  config = withResourceShrinkingOff(config);
   return withAndroidManifest(config, (cfg) => {
     const manifest = cfg.modResults.manifest;
     const application = manifest.application?.[0];
