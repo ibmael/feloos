@@ -15,7 +15,8 @@ import {
   ViewStyle,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, shadow, spacing, type, type Weight } from '../theme';
+import { AnimatedBar, PressScale } from './motion';
+import { colors, radius, shadow, spacing, type, type Weight, themedStyles } from '../theme';
 import { useStore } from '../store';
 
 export type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -68,7 +69,7 @@ export function Screen({
   footer?: React.ReactNode;
 }) {
   const body = (
-    <View style={[{ paddingHorizontal: padded ? spacing.lg : 0, paddingBottom: spacing.xxl }, contentStyle]}>
+    <View style={[{ paddingHorizontal: padded ? spacing.lg : 0, paddingBottom: spacing.xxxl + spacing.xxl }, contentStyle]}>
       {children}
     </View>
   );
@@ -207,23 +208,24 @@ export function Button({
 }) {
   const layout = useLayout();
   const palette = {
-    primary: { bg: colors.primary, fg: colors.white, border: colors.primary },
+    primary: { bg: colors.primaryButton, fg: colors.white, border: colors.primaryButton },
     soft: { bg: colors.primarySoft, fg: colors.primary, border: colors.primarySoft },
     ghost: { bg: 'transparent', fg: colors.inkSoft, border: colors.borderStrong },
     danger: { bg: colors.dangerSoft, fg: colors.danger, border: colors.dangerSoft },
   }[variant];
   return (
-    <Pressable
+    <PressScale
       onPress={disabled || loading ? undefined : onPress}
-      style={({ pressed }) => [
+      disabled={disabled || loading}
+      style={[
         styles.button,
         {
           backgroundColor: palette.bg,
           borderColor: palette.border,
           flexDirection: layout.row,
-          opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
+          opacity: disabled ? 0.45 : 1,
         },
-        style,
+        style as ViewStyle,
       ]}
     >
       {loading ? <ActivityIndicator size="small" color={palette.fg} /> : null}
@@ -231,7 +233,7 @@ export function Button({
       <Text weight="semibold" size={15} color={palette.fg}>
         {label}
       </Text>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -265,13 +267,7 @@ export function Chip({
 }
 
 export function Progress({ value, color = colors.primary, height = 8 }: { value: number; color?: string; height?: number }) {
-  const layout = useLayout();
-  const pct = Math.max(0, Math.min(1, value));
-  return (
-    <View style={[styles.progressTrack, { height, flexDirection: layout.row }]}>
-      <View style={{ width: `${pct * 100}%`, backgroundColor: color, borderRadius: radius.pill }} />
-    </View>
-  );
+  return <AnimatedBar value={value} color={color} height={height} track={colors.border} />;
 }
 
 export function SectionHeader({
@@ -311,7 +307,6 @@ export function Avatar({
   name?: string;
   size?: number;
 }) {
-  const initial = (name ?? '').trim().slice(0, 1).toUpperCase();
   if (uri) {
     return (
       <Image
@@ -331,13 +326,7 @@ export function Avatar({
         justifyContent: 'center',
       }}
     >
-      {initial ? (
-        <Text weight="semibold" size={Math.round(size * 0.4)} color={colors.primary}>
-          {initial}
-        </Text>
-      ) : (
-        <MaterialCommunityIcons name="account-outline" size={Math.round(size * 0.55)} color={colors.primary} />
-      )}
+      <MaterialCommunityIcons name="account-outline" size={Math.round(size * 0.55)} color={colors.primary} />
     </View>
   );
 }
@@ -552,7 +541,7 @@ export function ToastHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
   card: {
     backgroundColor: colors.card,
@@ -670,4 +659,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     ...shadow,
   },
-});
+}));

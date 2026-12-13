@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Button, Card, CountryBadge, Field, Header, Screen, Sheet, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { accountBalance, netWorth } from '../lib/selectors';
@@ -196,7 +196,7 @@ export function Accounts({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   badge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   kind: {
     flex: 1,
@@ -219,4 +219,4 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
-});
+}));

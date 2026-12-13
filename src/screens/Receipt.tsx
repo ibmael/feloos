@@ -1,37 +1,42 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Button, Card, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
-import { ocrAvailable, readReceiptText } from '../lib/ocr';
-import { parseReceiptText, SAMPLE_RECEIPT_AR, SAMPLE_RECEIPT_EN, type ReceiptDraft } from '../lib/receipt';
+import { ocrAvailable, readReceiptText, type OcrAttempt } from '../lib/ocr';
+import { parseReceiptText, type ReceiptDraft } from '../lib/receipt';
 import { SPEND_CATEGORIES, categoryColor, categoryIcon, categoryTint, type CategoryId } from '../lib/categories';
 import { CURRENCIES } from '../lib/money';
 import { isoDate } from '../lib/dates';
 import type { Nav } from '../nav';
 
-type Phase = 'idle' | 'scanning' | 'review';
+type Phase = 'intro' | 'camera' | 'scanning' | 'review';
 
 export function Receipt({ nav }: { nav: Nav }) {
   const { state, t, lang, actions } = useStore();
   const layout = useLayout();
-  const [phase, setPhase] = useState<Phase>('idle');
+  const [phase, setPhase] = useState<Phase>('intro');
   const [draft, setDraft] = useState<ReceiptDraft | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [engine, setEngine] = useState<OcrAttempt['engine'] | null>(null);
   const [amount, setAmount] = useState('');
   const [merchant, setMerchant] = useState('');
   const [date, setDate] = useState(isoDate(new Date()));
   const [category, setCategory] = useState<CategoryId>('other');
   const [accountId, setAccountId] = useState(state.accounts[0]?.id ?? '');
   const [rawOpen, setRawOpen] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView>(null);
 
   const available = ocrAvailable();
   const account = state.accounts.find((a) => a.id === accountId) ?? state.accounts[0];
 
-  const applyDraft = (next: ReceiptDraft) => {
+  const applyDraft = (next: ReceiptDraft, from: OcrAttempt['engine'] | null) => {
     setDraft(next);
+    setEngine(from);
     setAmount(next.total ? next.total.toFixed(2) : '');
     setMerchant(next.merchant ?? '');
     setDate(next.date ?? isoDate(new Date()));
@@ -46,47 +51,54 @@ export function Receipt({ nav }: { nav: Nav }) {
     const outcome = await readReceiptText(uri);
     if (!outcome.ok) {
       setDraft({ total: null, merchant: null, date: null, currency: null, category: null, hasArabic: false, lines: [] });
+      setEngine(null);
       setPhase('review');
       setNotice(t(outcome.reason === 'unavailable' ? 'receiptOcrUnavailable' : 'receiptScanFailed'));
       return;
     }
-    applyDraft(parseReceiptText(outcome.text));
+    // Take the first read that produced a total; otherwise the one with most text.
+    const parsed = outcome.attempts
+      .map((attempt) => ({ attempt, draft: parseReceiptText(attempt.text) }))
+      .sort((a, b) => {
+        const aHas = a.draft.total !== null ? 1 : 0;
+        const bHas = b.draft.total !== null ? 1 : 0;
+        if (aHas !== bHas) return bHas - aHas;
+        return b.draft.lines.length - a.draft.lines.length;
+      });
+    applyDraft(parsed[0].draft, parsed[0].attempt.engine);
   };
 
-  const pick = async (from: 'camera' | 'library') => {
+  const openCamera = async () => {
+    if (Platform.OS === 'web') {
+      setPhase('camera');
+      return;
+    }
+    const status = permission?.granted ? permission : await requestPermission();
+    if (!status?.granted) {
+      setNotice(t('receiptPermission'));
+      return;
+    }
+    setPhase('camera');
+  };
+
+  const shoot = async () => {
     try {
-      const permission =
-        from === 'camera'
-          ? await ImagePicker.requestCameraPermissionsAsync()
-          : await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        setNotice(t('receiptPermission'));
-        return;
-      }
-      const result =
-        from === 'camera'
-          ? await ImagePicker.launchCameraAsync({ quality: 0.8 })
-          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.8 });
+      if (photo?.uri) await scanUri(photo.uri);
+    } catch {
+      setNotice(t('receiptScanFailed'));
+      setPhase('intro');
+    }
+  };
+
+  const pickFromLibrary = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
       if (result.canceled || !result.assets?.length) return;
       await scanUri(result.assets[0].uri);
     } catch {
       setNotice(t('receiptScanFailed'));
     }
-  };
-
-  const demo = () => {
-    let text = lang === 'ar' ? SAMPLE_RECEIPT_AR : SAMPLE_RECEIPT_EN;
-    if (Platform.OS === 'web') {
-      // Browser demo only: lets a test drive any receipt text through the parser,
-      // since ML Kit cannot run in a browser.
-      try {
-        const custom = (globalThis as { localStorage?: Storage }).localStorage?.getItem('feloos.demoReceipt');
-        if (custom) text = custom;
-      } catch {
-        // ignore storage errors
-      }
-    }
-    applyDraft(parseReceiptText(text));
   };
 
   const save = () => {
@@ -106,22 +118,70 @@ export function Receipt({ nav }: { nav: Nav }) {
     nav.back();
   };
 
-  const header = (
-    <View style={[styles.header, { flexDirection: layout.row }]}>
-      <Pressable onPress={nav.back} style={styles.closeBtn} hitSlop={8}>
-        <MaterialCommunityIcons name="close" size={20} color={colors.ink} />
-      </Pressable>
-      <Text weight="semibold" size={16} style={{ flex: 1 }} align="center">
-        {t('receiptTitle')}
-      </Text>
-      <View style={{ width: 36 }} />
-    </View>
+  const closeButton = (
+    <Pressable onPress={phase === 'review' || phase === 'intro' ? nav.back : () => setPhase('intro')} style={styles.closeBtn} hitSlop={8}>
+      <MaterialCommunityIcons name="close" size={20} color={colors.ink} />
+    </Pressable>
   );
+
+  if (phase === 'camera') {
+    return (
+      <View style={styles.cameraRoot}>
+        <View style={[styles.cameraHeader, { flexDirection: layout.row }]}>
+          <Pressable onPress={() => setPhase('intro')} style={styles.closeBtn} hitSlop={8}>
+            <MaterialCommunityIcons name="close" size={20} color={colors.ink} />
+          </Pressable>
+          <Text weight="semibold" size={16} style={{ flex: 1 }} align="center">
+            {t('receiptTitle')}
+          </Text>
+          <Pressable onPress={pickFromLibrary} style={styles.closeBtn} hitSlop={8}>
+            <MaterialCommunityIcons name="image-multiple-outline" size={19} color={colors.ink} />
+          </Pressable>
+        </View>
+
+        <View style={styles.finderWrap}>
+          <View style={styles.finder}>
+            <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" />
+            <View pointerEvents="none" style={styles.finderOverlay}>
+              <View style={[styles.corner, styles.cornerTL]} />
+              <View style={[styles.corner, styles.cornerTR]} />
+              <View style={[styles.corner, styles.cornerBL]} />
+              <View style={[styles.corner, styles.cornerBR]} />
+            </View>
+          </View>
+          <Text size={13} color={colors.muted} align="center" style={{ marginTop: spacing.md }}>
+            {t('receiptCameraHint')}
+          </Text>
+        </View>
+
+        <View style={styles.cameraFooter}>
+          <View style={styles.shutterRow}>
+            <View style={{ width: 48 }} />
+            <Pressable onPress={shoot} style={styles.shutter} accessibilityLabel={t('receiptCamera')}>
+              <View style={styles.shutterInner} />
+            </Pressable>
+            <Pressable onPress={pickFromLibrary} style={styles.galleryBtn}>
+              <MaterialCommunityIcons name="image-outline" size={20} color={colors.inkSoft} />
+            </Pressable>
+          </View>
+          <Text size={11} color={colors.faint} align="center">
+            {t('receiptOnDevice')}
+          </Text>
+        </View>
+      </View>
+    );
+  }
 
   if (phase === 'scanning') {
     return (
       <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-        {header}
+        <View style={[styles.header, { flexDirection: layout.row }]}>
+          {closeButton}
+          <Text weight="semibold" size={16} style={{ flex: 1 }} align="center">
+            {t('receiptTitle')}
+          </Text>
+          <View style={{ width: 36 }} />
+        </View>
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} />
           <Text size={14} color={colors.muted} align="center">
@@ -132,10 +192,16 @@ export function Receipt({ nav }: { nav: Nav }) {
     );
   }
 
-  if (phase === 'idle') {
+  if (phase === 'intro') {
     return (
       <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-        {header}
+        <View style={[styles.header, { flexDirection: layout.row }]}>
+          {closeButton}
+          <Text weight="semibold" size={16} style={{ flex: 1 }} align="center">
+            {t('receiptTitle')}
+          </Text>
+          <View style={{ width: 36 }} />
+        </View>
         <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
           <Card style={{ gap: spacing.md, alignItems: 'center', paddingVertical: spacing.xxl }}>
             <View style={styles.heroIcon}>
@@ -150,13 +216,8 @@ export function Receipt({ nav }: { nav: Nav }) {
           </Card>
 
           <View style={{ gap: spacing.sm }}>
-            <Button label={t('receiptCamera')} icon="camera-outline" onPress={() => pick('camera')} />
-            <Button
-              label={t('receiptGallery')}
-              icon="image-multiple-outline"
-              variant="soft"
-              onPress={() => pick('library')}
-            />
+            <Button label={t('receiptCamera')} icon="camera-outline" onPress={openCamera} />
+            <Button label={t('receiptGallery')} icon="image-multiple-outline" variant="soft" onPress={pickFromLibrary} />
           </View>
 
           {!available ? (
@@ -170,15 +231,8 @@ export function Receipt({ nav }: { nav: Nav }) {
               <Text size={12} color={colors.muted} align={layout.textAlign}>
                 {t('receiptOcrUnavailable')}
               </Text>
-              {Platform.OS === 'web' ? (
-                <Button label={t('receiptTrySample')} variant="ghost" icon="flask-outline" onPress={demo} />
-              ) : null}
             </Card>
-          ) : (
-            <Text size={12} color={colors.faint} align="center">
-              {t('receiptOnDevice')}
-            </Text>
-          )}
+          ) : null}
 
           {notice ? (
             <Text size={12} color={colors.warn} align="center">
@@ -194,7 +248,13 @@ export function Receipt({ nav }: { nav: Nav }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      {header}
+      <View style={[styles.header, { flexDirection: layout.row }]}>
+        {closeButton}
+        <Text weight="semibold" size={16} style={{ flex: 1 }} align="center">
+          {t('receiptTitle')}
+        </Text>
+        <View style={{ width: 36 }} />
+      </View>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl }}>
         {notice ? (
           <Card style={{ backgroundColor: colors.warnSoft, borderColor: colors.warnSoft }}>
@@ -230,6 +290,7 @@ export function Receipt({ nav }: { nav: Nav }) {
             />
             <Text size={11} color={colors.faint} align={layout.textAlign}>
               {account ? `${CURRENCIES[account.currency].code} · ${account.name}` : ''}
+              {engine ? ` · ${t(engine === 'tesseract' ? 'receiptEngineTesseract' : 'receiptEngineMlkit')}` : ''}
             </Text>
           </View>
           <Field label={t('receiptMerchant')} value={merchant} onChangeText={setMerchant} placeholder={t('receiptMerchantPlaceholder')} />
@@ -304,15 +365,16 @@ export function Receipt({ nav }: { nav: Nav }) {
 
         <View style={{ gap: spacing.sm }}>
           <Button label={t('save')} icon="check" onPress={save} disabled={totalMissing || !account} />
-          <Button label={t('receiptScanAgain')} variant="ghost" icon="camera-outline" onPress={() => setPhase('idle')} />
+          <Button label={t('receiptScanAgain')} variant="ghost" icon="camera-outline" onPress={() => setPhase('intro')} />
         </View>
       </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   header: { alignItems: 'center', padding: spacing.lg, gap: spacing.sm },
+  cameraHeader: { alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.md, gap: spacing.sm },
   closeBtn: {
     width: 36,
     height: 36,
@@ -331,6 +393,45 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  cameraRoot: { flex: 1, backgroundColor: colors.canvas },
+  finderWrap: { flex: 1, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  finder: {
+    flex: 1,
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+    backgroundColor: colors.ink,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
+  },
+  finderOverlay: { position: 'absolute', top: spacing.lg, left: spacing.lg, right: spacing.lg, bottom: spacing.lg },
+  corner: { position: 'absolute', width: 30, height: 30, borderColor: colors.white },
+  cornerTL: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 12 },
+  cornerTR: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 12 },
+  cornerBL: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 12 },
+  cornerBR: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 12 },
+  cameraFooter: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
+  shutterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  shutter: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: colors.primary,
+  },
+  shutterInner: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary },
+  galleryBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   gridItem: {
@@ -359,4 +460,4 @@ const styles = StyleSheet.create({
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
   rawToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'center', paddingVertical: spacing.xs },
-});
+}));

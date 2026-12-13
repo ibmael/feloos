@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, shadow, spacing } from '../theme';
+import { colors, radius, shadow, spacing, themedStyles } from '../theme';
 import { Button, Card, CountryBadge, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { CURRENCIES, COUNTRIES, currencyForCountry, type CountryCode, type CurrencyCode } from '../lib/money';
@@ -13,7 +13,6 @@ export function Onboarding() {
   const [step, setStep] = useState(0);
   const [country, setCountry] = useState<CountryCode>(state.settings.country);
   const [name, setName] = useState('');
-  const [sample, setSample] = useState(true);
 
   const totalSteps = 4;
 
@@ -27,7 +26,6 @@ export function Onboarding() {
       lang,
       country,
       currency: currencyForCountry(country),
-      sample,
     });
   };
 
@@ -167,24 +165,6 @@ export function Onboarding() {
                 {t('obReadySub')}
               </Text>
             </View>
-            <Card>
-              <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text weight="semibold" size={14} align={layout.textAlign}>
-                    {t('obSample')}
-                  </Text>
-                  <Text size={12} color={colors.muted} align={layout.textAlign}>
-                    {t('obSampleHint')}
-                  </Text>
-                </View>
-                <Switch
-                  value={sample}
-                  onValueChange={setSample}
-                  trackColor={{ false: colors.border, true: colors.primary }}
-                  thumbColor={colors.white}
-                />
-              </View>
-            </Card>
             <View style={{ gap: spacing.md }}>
               {[
                 { icon: 'microphone-outline' as const, label: t('voiceEntry') },
@@ -220,7 +200,7 @@ export function Onboarding() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   scroll: { padding: spacing.xl, paddingTop: spacing.xxl, gap: spacing.xl, flexGrow: 1 },
   progressRow: { flexDirection: 'row', gap: 6 },
@@ -260,4 +240,4 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-});
+}));

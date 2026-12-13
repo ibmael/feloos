@@ -59,12 +59,13 @@ interface StoreValue {
   money: (value: number, currency?: CurrencyCode, opts?: { decimals?: number; bare?: boolean; signed?: boolean }) => string;
   num: (value: number, decimals?: number) => string;
   actions: {
-    completeOnboarding: (input: { name: string; lang: Lang; country: CountryCode; currency: CurrencyCode; sample: boolean }) => void;
+    completeOnboarding: (input: { name: string; lang: Lang; country: CountryCode; currency: CurrencyCode }) => void;
     setLang: (lang: Lang) => void;
     setCountry: (country: CountryCode, currency?: CurrencyCode) => void;
     setBaseCurrency: (currency: CurrencyCode) => void;
     updateSettings: (patch: Partial<Settings>) => void;
     setAvatar: (uri: string | null) => void;
+    setTheme: (theme: 'system' | 'light' | 'dark') => void;
     addTxn: (input: NewTxnInput) => Txn;
     removeTxn: (id: string) => void;
     upsertBudget: (input: { id?: string; category: CategoryId; amount: number; alertAt?: number }) => void;
@@ -86,7 +87,7 @@ interface StoreValue {
 const StoreContext = createContext<StoreValue | null>(null);
 
 function initialState(): AppState {
-  return createSeedState({ name: '', country: 'EG', currency: 'EGP', sample: true });
+  return createSeedState({ name: '', country: 'EG', currency: 'EGP' });
 }
 
 function uid(prefix: string): string {
@@ -152,7 +153,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         name: input.name.trim(),
         country: input.country,
         currency: input.currency,
-        sample: input.sample,
       });
       return {
         ...seeded,
@@ -189,6 +189,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const setAvatar = useCallback((uri: string | null) => {
     setState((prev) => ({ ...prev, settings: { ...prev.settings, avatar: uri ?? undefined } }));
+  }, []);
+
+  const setTheme = useCallback((theme: 'system' | 'light' | 'dark') => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, theme } }));
   }, []);
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
@@ -374,7 +378,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         name: prev.settings.name,
         country: prev.settings.country,
         currency: prev.settings.currency,
-        sample: false,
       }),
       settings: { ...prev.settings, onboarded: true },
       budgets: [],
@@ -400,6 +403,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setBaseCurrency,
         updateSettings,
         setAvatar,
+        setTheme,
         addTxn,
         removeTxn,
         upsertBudget,
@@ -419,7 +423,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       state, ready, lang, t, toast, money, num,
-      completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar,
+      completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar, setTheme,
       addTxn, removeTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
       addAccount, removeAccount, updateHousehold, addMember, removeMember, eraseAll,
       showToast, dismissToast,

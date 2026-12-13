@@ -1,15 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Card, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { CATEGORIES, categoryColor, categoryIcon, categoryTint, SPEND_CATEGORIES, INCOME_CATEGORIES, type CategoryId } from '../lib/categories';
 import { parseExpenseSentence } from '../lib/parseExpense';
 import { CURRENCIES } from '../lib/money';
 import type { Nav } from '../nav';
-
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 
 export function AddTransaction({ nav }: { nav: Nav }) {
   const { state, t, lang, actions } = useStore();
@@ -27,26 +25,6 @@ export function AddTransaction({ nav }: { nav: Nav }) {
   const isWithdrawal = kind === 'withdrawal';
   const categories = kind === 'expense' ? SPEND_CATEGORIES : INCOME_CATEGORIES;
   const account = state.accounts.find((a) => a.id === accountId) ?? state.accounts[0];
-
-  const press = (key: string) => {
-    setParsedHint(null);
-    if (key === '⌫') {
-      setDigits((prev) => prev.slice(0, -1));
-      return;
-    }
-    if (key === '.') {
-      setDigits((prev) => (prev.includes('.') ? prev : prev === '' ? '0.' : `${prev}.`));
-      return;
-    }
-    setDigits((prev) => {
-      const next = prev === '0' ? key : prev + key;
-      if (next.includes('.')) {
-        const [, frac] = next.split('.');
-        if (frac && frac.length > 2) return prev;
-      }
-      return next.length > 9 ? prev : next;
-    });
-  };
 
   const readQuick = () => {
     if (!quick.trim()) return;
@@ -120,16 +98,22 @@ export function AddTransaction({ nav }: { nav: Nav }) {
           })}
         </View>
 
-        <View style={{ alignItems: 'center', gap: 4 }}>
-          <Text size={12} color={colors.muted}>
+        <Card style={{ gap: spacing.sm }}>
+          <Text size={12} color={colors.muted} align={layout.textAlign}>
             {account ? `${CURRENCIES[account.currency].code} · ${account.name}` : ''}
           </Text>
-          <View style={{ flexDirection: layout.row, alignItems: 'flex-end', gap: 6 }}>
-            <Text weight="bold" size={44} color={amount > 0 ? colors.ink : colors.faint} style={{ letterSpacing: -1.5 }}>
-              {digits || '0'}
-            </Text>
-          </View>
-        </View>
+          <Field
+            value={digits}
+            onChangeText={(next) => {
+              setParsedHint(null);
+              const clean = next.replace(/[^0-9.]/g, '');
+              setDigits(clean);
+            }}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            style={{ fontSize: 34, fontFamily: undefined, paddingVertical: spacing.sm }}
+          />
+        </Card>
 
         <Card style={{ gap: spacing.md }}>
           <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
@@ -226,30 +210,11 @@ export function AddTransaction({ nav }: { nav: Nav }) {
         <Field label={t('note')} placeholder={t('notePlaceholder')} value={note} onChangeText={setNote} />
       </ScrollView>
 
-      <View style={styles.keypadWrap}>
-        <View style={styles.keypad}>
-          {KEYS.map((key) => (
-            <Pressable
-              key={key}
-              onPress={() => press(key)}
-              style={({ pressed }) => [styles.key, pressed && { backgroundColor: colors.primaryFaint }]}
-            >
-              {key === '⌫' ? (
-                <MaterialCommunityIcons name="backspace-outline" size={22} color={colors.inkSoft} />
-              ) : (
-                <Text weight="semibold" size={22}>
-                  {key}
-                </Text>
-              )}
-            </Pressable>
-          ))}
-        </View>
-      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   header: { alignItems: 'center', padding: spacing.lg, gap: spacing.sm },
   closeBtn: {
     width: 36,
@@ -306,20 +271,4 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  keypadWrap: {
-    backgroundColor: colors.canvas,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  keypad: { flexDirection: 'row', flexWrap: 'wrap' },
-  key: {
-    width: '33.33%',
-    height: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-  },
-});
+}));

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Avatar, Button, Card, CountryBadge, Header, Screen, Sheet, Text, useLayout, type IconName } from '../components/ui';
 import { pickAvatar } from '../lib/avatar';
 import { useStore } from '../store';
@@ -86,6 +86,45 @@ export function Settings({ nav }: { nav: Nav }) {
           {settings.avatar ? (
             <Button label={t('removePhoto')} icon="trash-can-outline" variant="ghost" onPress={() => actions.setAvatar(null)} />
           ) : null}
+        </View>
+      </Card>
+
+      <Text size={12} weight="semibold" color={colors.faint} align={layout.textAlign} style={styles.sectionLabel}>
+        {t('sectionAppearance')}
+      </Text>
+
+      <Card padded={false} style={{ overflow: 'hidden' }}>
+        <View style={{ padding: spacing.lg, gap: spacing.md }}>
+          <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
+            <MaterialCommunityIcons name="theme-light-dark" size={20} color={colors.primary} />
+            <Text weight="medium" size={15} style={{ flex: 1 }} align={layout.textAlign}>
+              {t('theme')}
+            </Text>
+          </View>
+          <View style={{ flexDirection: layout.row, gap: spacing.sm }}>
+            {(['system', 'light', 'dark'] as const).map((option) => {
+              const active = (settings.theme ?? 'system') === option;
+              return (
+                <Pressable
+                  key={option}
+                  onPress={() => actions.setTheme(option)}
+                  style={[
+                    styles.themeOption,
+                    active && { borderColor: colors.primary, backgroundColor: colors.primaryFaint },
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name={option === 'system' ? 'cellphone-cog' : option === 'light' ? 'white-balance-sunny' : 'weather-night'}
+                    size={16}
+                    color={active ? colors.primary : colors.muted}
+                  />
+                  <Text size={12} weight={active ? 'semibold' : 'medium'} color={active ? colors.primary : colors.inkSoft}>
+                    {t(option === 'system' ? 'themeSystem' : option === 'light' ? 'themeLight' : 'themeDark')}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       </Card>
 
@@ -199,6 +238,9 @@ export function Settings({ nav }: { nav: Nav }) {
           {t('appName')} · {t('version')} 1.0.0
         </Text>
         <Text size={11} color={colors.faint} align="center">
+          {t('appCredit')}
+        </Text>
+        <Text size={11} color={colors.faint} align="center">
           {t('appTag')}
         </Text>
       </View>
@@ -281,7 +323,19 @@ export function Settings({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
+  themeOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 38,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
   sectionLabel: { marginTop: spacing.xl, marginBottom: spacing.sm },
   row: { alignItems: 'center', gap: spacing.md, padding: spacing.md },
   rowIcon: {
@@ -311,4 +365,4 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-});
+}));

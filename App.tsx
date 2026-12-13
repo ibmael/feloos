@@ -1,5 +1,6 @@
-import React, { useCallback, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import * as SplashScreen from 'expo-splash-screen';
+import { BackHandler, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -16,10 +17,11 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, spacing } from './src/theme';
+import { colors, setScheme, spacing, themedStyles } from './src/theme';
 import { StoreProvider, useStore } from './src/store';
 import { TabBar, type TabId } from './src/components/TabBar';
 import { Text, ToastHost } from './src/components/ui';
+import { FadeIn } from './src/components/motion';
 import { Onboarding } from './src/screens/Onboarding';
 import { Home } from './src/screens/Home';
 import { Reports } from './src/screens/Reports';
@@ -37,18 +39,41 @@ import type { Nav, Route } from './src/nav';
 
 const TAB_ROUTES: TabId[] = ['home', 'reports', 'budgets', 'settings'];
 
+/** How long the launch screen stays up, long enough to read the credit line. */
+const SPLASH_MIN_MS = 1600;
+
+try {
+  if (Platform.OS !== 'web') SplashScreen.preventAutoHideAsync().catch(() => undefined);
+} catch {
+  // no splash controller on this platform
+}
+
 function Splash() {
   return (
     <View style={styles.splash}>
       <View style={styles.logo}>
-        <MaterialCommunityIcons name="wallet" size={30} color={colors.white} />
+        <MaterialCommunityIcons name="wallet" size={34} color={colors.white} />
       </View>
+      <Text weight="bold" size={30} style={{ letterSpacing: -0.5, marginTop: spacing.lg }}>
+        Feloos
+      </Text>
+      <Text size={13} color={colors.muted}>
+        فلوس · Speak. Track. Save.
+      </Text>
+      <Text size={12} color={colors.faint} style={styles.credit}>
+        Made by Ibrahim Mahmoud Elghandour
+      </Text>
     </View>
   );
 }
 
 function Root() {
   const { state, ready } = useStore();
+  const systemScheme = useColorScheme();
+  const override = state.settings.theme ?? 'system';
+  const scheme = override === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : override;
+  // Resolve the palette before anything below renders.
+  if (scheme !== undefined) setScheme(scheme);
   const [stack, setStack] = useState<Route[]>(['home']);
 
   const go = useCallback((route: Route) => {
@@ -57,6 +82,20 @@ function Root() {
   const back = useCallback(() => {
     setStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
   }, []);
+
+  // Android hardware back walks the stack first and only leaves the app from the
+  // root screen.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (stack.length > 1) {
+        back();
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [stack.length, back]);
 
   if (!ready) return <Splash />;
   if (!state.settings.onboarded) {
@@ -102,7 +141,12 @@ function Root() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.container}>{screen()}</View>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <View style={styles.container} key={scheme}>
+        <FadeIn key={route} offset={6}>
+          {screen()}
+        </FadeIn>
+      </View>
       {isTab ? (
         <TabBar
           active={route as TabId}
@@ -116,6 +160,7 @@ function Root() {
 }
 
 export default function App() {
+  const [minElapsed, setMinElapsed] = useState(false);
   const [fontsLoaded] = useFonts({
     Cairo_400Regular,
     Cairo_500Medium,
@@ -127,7 +172,18 @@ export default function App() {
     Inter_700Bold,
   });
 
-  if (!fontsLoaded) {
+  useEffect(() => {
+    const timer = setTimeout(() => setMinElapsed(true), SPLASH_MIN_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (fontsLoaded && Platform.OS !== 'web') {
+      SplashScreen.hideAsync().catch(() => undefined);
+    }
+  }, [fontsLoaded]);
+
+  if (!fontsLoaded || !minElapsed) {
     return (
       <View style={styles.splash}>
         <StatusBar style="dark" />
@@ -145,7 +201,7 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   container: { flex: 1, backgroundColor: colors.canvas },
   splash: {
@@ -155,13 +211,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.md,
   },
+  credit: { position: 'absolute', bottom: 56 },
   logo: {
-    width: 62,
-    height: 62,
-    borderRadius: 20,
+    width: 76,
+    height: 76,
+    borderRadius: 24,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? { boxShadow: '0 8px 24px rgba(14,116,144,0.25)' } : {}),
   },
-});
+}));

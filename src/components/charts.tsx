@@ -1,6 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { FadeIn } from './motion';
 import { colors, radius, spacing } from '../theme';
 import { Text } from './ui';
 
@@ -29,7 +30,8 @@ export function Donut({
 
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
+      <FadeIn style={{ position: 'absolute' }}>
+      <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
         <Defs>
           <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={colors.primary} stopOpacity="1" />
@@ -47,7 +49,7 @@ export function Donut({
         {total > 0
           ? slices.map((slice, index) => {
               const length = (slice.value / total) * circumference;
-              const dash = `${Math.max(length - 2, 0)} ${circumference - Math.max(length - 2, 0)}`;
+              const drawn = Math.max(length - 2, 0);
               const element = (
                 <Circle
                   key={index}
@@ -56,7 +58,7 @@ export function Donut({
                   r={radiusOuter}
                   stroke={slice.color}
                   strokeWidth={thickness}
-                  strokeDasharray={dash}
+                  strokeDasharray={`${drawn} ${circumference - drawn}`}
                   strokeDashoffset={-offset}
                   strokeLinecap="round"
                   fill="none"
@@ -67,6 +69,7 @@ export function Donut({
             })
           : null}
       </Svg>
+      </FadeIn>
       <View style={{ alignItems: 'center' }}>
         {centerValue ? (
           <Text weight="bold" size={20} align="center">

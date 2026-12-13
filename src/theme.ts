@@ -7,7 +7,36 @@ import { Platform, TextStyle } from 'react-native';
 
 export type Lang = 'en' | 'ar';
 
-export const colors = {
+export type Scheme = 'light' | 'dark';
+
+export interface Palette {
+  canvas: string;
+  card: string;
+  cardMuted: string;
+  border: string;
+  borderStrong: string;
+  ink: string;
+  inkSoft: string;
+  muted: string;
+  faint: string;
+  primary: string;
+  primaryDark: string;
+  /** Fill for primary buttons: deep enough for white text in both themes. */
+  primaryButton: string;
+  primarySoft: string;
+  primaryFaint: string;
+  positive: string;
+  positiveSoft: string;
+  warn: string;
+  warnSoft: string;
+  danger: string;
+  dangerSoft: string;
+  white: string;
+  overlay: string;
+}
+
+/** Off-white canvas, white cards, one teal accent. */
+export const lightPalette: Palette = {
   canvas: '#F5F7F9',
   card: '#FFFFFF',
   cardMuted: '#FAFBFC',
@@ -19,6 +48,7 @@ export const colors = {
   faint: '#9BA8B3',
   primary: '#0E7490',
   primaryDark: '#0A5A72',
+  primaryButton: '#0E7490',
   primarySoft: '#E6F3F7',
   primaryFaint: '#F1F8FA',
   positive: '#12805C',
@@ -29,7 +59,72 @@ export const colors = {
   dangerSoft: '#FBEDEC',
   white: '#FFFFFF',
   overlay: 'rgba(10, 24, 32, 0.42)',
-} as const;
+};
+
+/**
+ * A calm near-black canvas with cards a shade above it. The teal is lifted so it
+ * keeps its contrast on dark, and text sits at two clear levels.
+ */
+export const darkPalette: Palette = {
+  canvas: '#0C1418',
+  card: '#141F25',
+  cardMuted: '#111A1F',
+  border: '#23323B',
+  borderStrong: '#2E4049',
+  ink: '#EAF1F5',
+  inkSoft: '#C2D0D8',
+  muted: '#8CA0AB',
+  faint: '#6B7F8A',
+  primary: '#3FB6D4',
+  primaryDark: '#2A93AD',
+  primaryButton: '#1F7E95',
+  primarySoft: '#123039',
+  primaryFaint: '#0F252C',
+  positive: '#3FBF92',
+  positiveSoft: '#10281F',
+  warn: '#E0A93F',
+  warnSoft: '#2A2213',
+  danger: '#F0786F',
+  dangerSoft: '#2C1614',
+  white: '#FFFFFF',
+  overlay: 'rgba(0, 0, 0, 0.6)',
+};
+
+let activeScheme: Scheme = 'light';
+
+export function getScheme(): Scheme {
+  return activeScheme;
+}
+
+export function setScheme(scheme: Scheme): void {
+  activeScheme = scheme;
+}
+
+/**
+ * Colours resolve at property access, so a component that renders after a theme
+ * change gets the new palette without rebuilding every style by hand.
+ */
+export const colors = new Proxy({} as Palette, {
+  get(_target, prop: string) {
+    return (activeScheme === 'dark' ? darkPalette : lightPalette)[prop as keyof Palette];
+  },
+}) as Palette;
+
+/**
+ * Style sheets are created once per theme and cached. Wrap module-level
+ * `StyleSheet.create({...})` calls so their colours follow the active theme.
+ */
+export function themedStyles<T extends Record<string, unknown>>(factory: () => T): T {
+  let cache: { scheme: Scheme; value: T } | null = null;
+  return new Proxy({} as T, {
+    get(_target, prop: string) {
+      if (!cache || cache.scheme !== activeScheme) {
+        cache = { scheme: activeScheme, value: factory() };
+      }
+      return cache.value[prop as keyof T];
+    },
+  }) as T;
+}
 
 export const spacing = {
   xs: 4,

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Button, Card, EmptyState, Field, Header, Progress, Screen, Sheet, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { monthKey, monthRange, dayLabel } from '../lib/dates';
@@ -178,9 +178,9 @@ export function Household({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   badge: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primaryFaint, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.primaryFaint, alignItems: 'center', justifyContent: 'center' },
   row: { alignItems: 'center', gap: spacing.md, padding: spacing.md },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: spacing.md },
-});
+}));

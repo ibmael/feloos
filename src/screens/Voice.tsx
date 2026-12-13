@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Button, Card, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { parseExpenseSentence } from '../lib/parseExpense';
@@ -18,7 +18,9 @@ type RecognitionLike = {
   onend: (() => void) | null;
 };
 
-function createRecognition(): RecognitionLike | null {
+/** Browser speech recognition, used only when the app runs in a browser. */
+function createWebRecognition(): RecognitionLike | null {
+  if (Platform.OS !== 'web') return null;
   const scope = globalThis as unknown as {
     SpeechRecognition?: new () => RecognitionLike;
     webkitSpeechRecognition?: new () => RecognitionLike;
@@ -32,34 +34,105 @@ function createRecognition(): RecognitionLike | null {
   }
 }
 
+/** The phone's own speech recognition (Android SpeechRecognizer / iOS Speech). */
+function loadNativeSpeech(): any | null {
+  if (Platform.OS === 'web') return null;
+  try {
+    return require('expo-speech-recognition');
+  } catch {
+    return null;
+  }
+}
+
 export function Voice({ nav }: { nav: Nav }) {
   const { state, t, lang, money, actions } = useStore();
   const layout = useLayout();
   const [listening, setListening] = useState(false);
   const [text, setText] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
   const [supported, setSupported] = useState(true);
+  const [level, setLevel] = useState(0);
+  const ripple = useRef(new Animated.Value(0)).current;
   const recognition = useRef<RecognitionLike | null>(null);
+  const nativeSubs = useRef<{ remove: () => void }[]>([]);
 
   const parsed = text.trim() ? parseExpenseSentence(text) : null;
   const account = state.accounts[0];
 
   useEffect(() => {
-    setSupported(Boolean(createRecognition()));
+    const native = loadNativeSpeech();
+    setSupported(Boolean(native) || Boolean(createWebRecognition()));
     return () => {
       try {
         recognition.current?.stop();
       } catch {
         // ignore
       }
+      nativeSubs.current.forEach((sub) => sub.remove());
+      nativeSubs.current = [];
     };
   }, []);
 
-  const start = () => {
-    const engine = recognition.current ?? createRecognition();
-    if (!engine) {
-      setSupported(false);
-      return;
+  useEffect(() => {
+    const target = listening ? level : 0;
+    Animated.timing(ripple, {
+      toValue: target,
+      duration: 140,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [level, listening, ripple]);
+
+  const startNative = async (): Promise<boolean> => {
+    const speech = loadNativeSpeech();
+    if (!speech?.ExpoSpeechRecognitionModule) return false;
+    const module = speech.ExpoSpeechRecognitionModule;
+    try {
+      if (typeof module.isRecognitionAvailable === 'function' && !module.isRecognitionAvailable()) {
+        setNotice(t('voiceUnavailableDevice'));
+        return true;
+      }
+      const permission = await module.requestPermissionsAsync();
+      if (!permission?.granted) {
+        setNotice(t('voicePermission'));
+        return true;
+      }
+      nativeSubs.current.forEach((sub) => sub.remove());
+      nativeSubs.current = [
+        module.addListener('result', (event: { results?: { transcript?: string }[] }) => {
+          const heard = event?.results?.[0]?.transcript ?? '';
+          if (heard) setText(heard);
+        }),
+        module.addListener('volumechange', (event: { value?: number }) => {
+          // Android reports roughly -2..10 dB; normalise and clamp.
+          const raw = typeof event?.value === 'number' ? event.value : -2;
+          const next = Math.max(0, Math.min(1, (raw + 2) / 12));
+          setLevel(next);
+        }),
+        module.addListener('end', () => setListening(false)),
+        module.addListener('error', (event: { error?: string }) => {
+          setListening(false);
+          setNotice(event?.error === 'no-speech' ? t('voiceNoSpeech') : t('voiceError'));
+        }),
+      ];
+      module.start({
+        lang: lang === 'ar' ? 'ar-EG' : 'en-US',
+        interimResults: true,
+        continuous: false,
+        volumeChangeEventOptions: { enabled: true, intervalMillis: 120 },
+      });
+      setListening(true);
+      setNotice(null);
+      return true;
+    } catch {
+      setNotice(t('voiceError'));
+      return true;
     }
+  };
+
+  const startWeb = (): boolean => {
+    const engine = recognition.current ?? createWebRecognition();
+    if (!engine) return false;
     recognition.current = engine;
     engine.lang = lang === 'ar' ? 'ar-EG' : 'en-US';
     engine.continuous = false;
@@ -73,10 +146,34 @@ export function Voice({ nav }: { nav: Nav }) {
     try {
       engine.start();
       setListening(true);
+      setNotice(null);
+      return true;
     } catch {
       setListening(false);
+      return false;
     }
   };
+
+  const start = async () => {
+    if (listening) {
+      try {
+        loadNativeSpeech()?.ExpoSpeechRecognitionModule?.stop();
+        recognition.current?.stop();
+      } catch {
+        // ignore
+      }
+      setListening(false);
+      return;
+    }
+    if (await startNative()) return;
+    if (startWeb()) return;
+    setSupported(false);
+    setNotice(t('voiceUnsupported'));
+  };
+
+  useEffect(() => {
+    if (!listening) setLevel(0);
+  }, [listening]);
 
   const add = () => {
     if (!parsed?.amount || !account) return;
@@ -110,9 +207,35 @@ export function Voice({ nav }: { nav: Nav }) {
           {t('voiceHint')}
         </Text>
 
-        <Pressable onPress={start} style={[styles.mic, listening && { backgroundColor: colors.danger }]}>
-          <MaterialCommunityIcons name="microphone" size={40} color={colors.white} />
-        </Pressable>
+        <View style={styles.micWrap}>
+          {[0, 1, 2].map((ring) => (
+            <Animated.View
+              key={ring}
+              pointerEvents="none"
+              style={[
+                styles.ripple,
+                {
+                  opacity: ripple.interpolate({ inputRange: [0, 1], outputRange: [0, 0.28 - ring * 0.07] }),
+                  transform: [
+                    {
+                      scale: ripple.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [1 + ring * 0.06, 1.35 + ring * 0.28],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            />
+          ))}
+          <Pressable
+            onPress={start}
+            style={[styles.mic, listening && { backgroundColor: colors.danger }]}
+            accessibilityLabel={listening ? t('voiceStop') : t('voiceTap')}
+          >
+            <MaterialCommunityIcons name={listening ? 'stop' : 'microphone'} size={40} color={colors.white} />
+          </Pressable>
+        </View>
         <Text size={13} weight="medium" color={listening ? colors.danger : colors.inkSoft}>
           {listening ? t('voiceListening') : t('voiceTap')}
         </Text>
@@ -120,6 +243,12 @@ export function Voice({ nav }: { nav: Nav }) {
         {!supported ? (
           <Text size={12} color={colors.warn} align="center">
             {t('voiceUnsupported')}
+          </Text>
+        ) : null}
+
+        {notice ? (
+          <Text size={12} color={colors.warn} align="center">
+            {notice}
           </Text>
         ) : null}
 
@@ -167,7 +296,7 @@ export function Voice({ nav }: { nav: Nav }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   header: { alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg },
   close: {
@@ -180,6 +309,14 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
+  micWrap: { alignItems: 'center', justifyContent: 'center' },
+  ripple: {
+    position: 'absolute',
+    width: 132,
+    height: 132,
+    borderRadius: 66,
+    backgroundColor: colors.primary,
+  },
   mic: {
     width: 108,
     height: 108,
@@ -188,5 +325,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tag: { backgroundColor: colors.primaryFaint, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill },
-});
+  tag: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+  },
+}));

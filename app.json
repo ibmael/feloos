@@ -8,8 +8,8 @@
     "scheme": "feloos",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
+      "image": "./assets/splash.png",
+      "resizeMode": "cover",
       "backgroundColor": "#F5F7F9"
     },
     "ios": {
@@ -21,7 +21,7 @@
       "package": "com.ibrahim.feloos",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#F5F7F9",
+        "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -50,10 +50,36 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 24
+            "minSdkVersion": 24,
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "enablePngCrunchInReleaseBuilds": true,
+            "extraMavenRepos": [
+              "https://jitpack.io"
+            ]
           }
         }
-      ]
+      ],
+      "./plugins/withTessdata",
+      "./plugins/withResConfigs",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Feloos uses the camera to photograph a receipt and read its total on the phone.",
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Feloos uses the microphone so you can say an expense out loud instead of typing it.",
+          "speechRecognitionPermission": "Feloos uses speech recognition to turn what you say into a transaction on this phone."
+        }
+      ],
+      "expo-splash-screen"
     ],
     "extra": {
       "eas": {

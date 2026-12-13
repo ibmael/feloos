@@ -77,6 +77,8 @@ export interface Settings {
   onboarded: boolean;
   /** Data URI of the chosen profile photo, stored on the device only. */
   avatar?: string;
+  /** 'system' follows the phone; the other two override it. */
+  theme?: 'system' | 'light' | 'dark';
 }
 
 export interface AppState {

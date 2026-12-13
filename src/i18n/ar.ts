@@ -2,6 +2,7 @@ import type { Dict } from './en';
 
 export const ar: Dict = {
   appName: 'فلوس',
+  appCredit: 'صنع بواسطة إبراهيم محمود الغندور',
   appTag: 'اتكلم. سجّل. وفّر.',
 
   save: 'حفظ',
@@ -196,6 +197,7 @@ export const ar: Dict = {
   voiceTitle: 'قولها',
   voiceHint: 'قول حاجة زي "١٥٠ جنيه بنزين"',
   voiceListening: 'بسمعك…',
+  voiceStop: 'وقف السمع',
   voiceTap: 'دوس تتكلم',
   voiceTypeInstead: 'اكتب بدل الصوت',
   voiceUnsupported: 'إدخال الصوت مش متاح هنا. دوس المايك في الكيبورد، أو اكتب.',
@@ -203,6 +205,11 @@ export const ar: Dict = {
   voiceAdd: 'أضفها',
 
   settingsTitle: 'الإعدادات',
+  sectionAppearance: 'المظهر',
+  theme: 'الثيم',
+  themeSystem: 'النظام',
+  themeLight: 'فاتح',
+  themeDark: 'غامق',
   sectionGeneral: 'عام',
   sectionMoney: 'الفلوس',
   sectionPrivacy: 'الخصوصية',
@@ -219,7 +226,7 @@ export const ar: Dict = {
   version: 'الإصدار',
   privacyNote: 'رسائل البنك بتتقرا على الجهاز، ومش بتتبعت لأي مكان.',
   country: 'الدولة',
-  plan: 'مجاني',
+  plan: 'بلص',
   ratesEdit: 'تعديل الأسعار',
   chooseLanguage: 'لغة التطبيق',
   chooseCurrency: 'العملة الأساسية',
@@ -275,4 +282,11 @@ export const ar: Dict = {
   receiptDate: 'التاريخ',
   receiptRawText: 'النص اللي اتقرا',
   receiptScanAgain: 'امسح إيصال تاني',
+  receiptCameraHint: 'خلّي الإيصال كله جوّه الإطار',
+  receiptEngineMlkit: 'اتقرا بـ ML Kit',
+  receiptEngineTesseract: 'اتقرا بـ Tesseract',
+  voicePermission: 'مفيش إذن للميكروفون، فالكلام مش هيشتغل. تقدر تكتبها بنفسك.',
+  voiceUnavailableDevice: 'الموبايل ده مفيهوش خدمة تحويل الكلام لنص. اكتب المبلغ بنفسك، أو فعّل خدمة الكلام من إعدادات الموبايل.',
+  voiceNoSpeech: 'مسمعتش حاجة. دوس على المايك وجرّب تاني.',
+  voiceError: 'تحويل الكلام وقف. دوس على المايك تاني، أو اكتبها بنفسك.',
 };

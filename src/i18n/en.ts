@@ -1,6 +1,7 @@
 export const en = {
   appName: 'Feloos',
   appTag: 'Speak. Track. Save.',
+  appCredit: 'Made by Ibrahim Mahmoud Elghandour',
 
   // shared
   save: 'Save',
@@ -207,6 +208,7 @@ export const en = {
   voiceTitle: 'Say it',
   voiceHint: 'Say something like "150 pounds on fuel"',
   voiceListening: 'Listening…',
+  voiceStop: 'Stop listening',
   voiceTap: 'Tap to speak',
   voiceTypeInstead: 'Type instead',
   voiceUnsupported: 'Voice input is not available here. Tap the mic on your keyboard, or type.',
@@ -215,6 +217,11 @@ export const en = {
 
   // settings
   settingsTitle: 'Settings',
+  sectionAppearance: 'Appearance',
+  theme: 'Theme',
+  themeSystem: 'System',
+  themeLight: 'Light',
+  themeDark: 'Dark',
   sectionGeneral: 'General',
   sectionMoney: 'Money',
   sectionPrivacy: 'Privacy',
@@ -231,7 +238,7 @@ export const en = {
   version: 'Version',
   privacyNote: 'Read bank messages locally, never sent anywhere.',
   country: 'Country',
-  plan: 'Free',
+  plan: 'Plus',
   ratesEdit: 'Edit rates',
   chooseLanguage: 'App language',
   chooseCurrency: 'Main currency',
@@ -289,6 +296,13 @@ export const en = {
   receiptDate: 'Date',
   receiptRawText: 'What it read',
   receiptScanAgain: 'Scan another',
+  receiptCameraHint: 'Keep the whole receipt inside the frame',
+  receiptEngineMlkit: 'read with ML Kit',
+  receiptEngineTesseract: 'read with Tesseract',
+  voicePermission: 'Microphone access was not allowed, so speech cannot start. You can type it instead.',
+  voiceUnavailableDevice: 'This phone has no speech recognition service installed. Type the amount instead, or turn on Google speech services in the phone settings.',
+  voiceNoSpeech: 'I did not hear anything. Tap the mic and try again.',
+  voiceError: 'Speech recognition stopped. Tap the mic to try again, or type it instead.',
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;
