@@ -39,12 +39,12 @@ export function Home({ nav }: { nav: Nav }) {
   return (
     <Screen padded={false}>
       <View style={[styles.topBar, { flexDirection: layout.row }]}>
-        <Avatar uri={state.settings.avatar} name={state.settings.name} size={44} />
+        <Avatar uri={state.settings.avatar} name={state.settings.name} size={66} />
         <View style={{ flex: 1 }}>
           <Text size={13} color={colors.muted} align={layout.textAlign}>
             {t('appName')} · {t('appTag')}
           </Text>
-          <Text weight="bold" size={22} align={layout.textAlign}>
+          <Text weight="bold" size={24} align={layout.textAlign} numberOfLines={2}>
             {state.settings.name.trim() ? t('greeting', { name: state.settings.name }) : t('greetingNoName')}
           </Text>
         </View>
@@ -282,8 +282,9 @@ const styles = themedStyles(() => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+    minHeight: 96,
   },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
   amountRow: { alignItems: 'flex-end', gap: 6, marginTop: 2 },
