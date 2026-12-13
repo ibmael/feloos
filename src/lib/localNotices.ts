@@ -4,11 +4,30 @@ import type {AppState} from '../types';
 import type {T} from '../i18n';
 import {fromISO} from './dates';
 import {occurrence} from './recurring';
-const channel='feloos-local';
+// New channel ids on purpose: Android keeps a channel's sound once it exists, so the
+// only way to move an installed phone onto the app's own chime is a fresh channel.
+const channel='feloos-reminders-v2';
+const alertChannel='feloos-alerts-v2';
+const legacyChannel='feloos-local';
+const chime='feloos_chime';
 const prefix='feloos-planned:';
 const isNative=Platform.OS==='android'||Platform.OS==='ios';
 if(isNative) N.setNotificationHandler({handleNotification:async()=>({shouldShowBanner:true,shouldShowList:true,shouldPlaySound:false,shouldSetBadge:false})});
-async function setup(){if(Platform.OS==='android') await N.setNotificationChannelAsync(channel,{name:'Feloos reminders',importance:N.AndroidImportance.DEFAULT,lockscreenVisibility:N.AndroidNotificationVisibility.PRIVATE});}
+// The chime plays as a normal notification: the system decides whether it is heard, so
+// Do Not Disturb and the notification volume slider both still apply.
+const channelSound={
+  sound:chime,
+  audioAttributes:{usage:N.AndroidAudioUsage.NOTIFICATION,contentType:N.AndroidAudioContentType.SONIFICATION},
+  enableVibrate:true,
+  vibrationPattern:[0,180],
+  bypassDnd:false,
+};
+async function setup(){
+  if(Platform.OS!=='android')return;
+  await N.setNotificationChannelAsync(channel,{name:'Feloos reminders',importance:N.AndroidImportance.DEFAULT,lockscreenVisibility:N.AndroidNotificationVisibility.PRIVATE,...channelSound});
+  await N.setNotificationChannelAsync(alertChannel,{name:'Feloos budget alerts',importance:N.AndroidImportance.DEFAULT,lockscreenVisibility:N.AndroidNotificationVisibility.PRIVATE,...channelSound});
+  try{await N.deleteNotificationChannelAsync(legacyChannel);}catch{}
+}
 export async function allowNotices(){if(!isNative)return false;try{await setup();const current=await N.getPermissionsAsync();return current.granted||(await N.requestPermissionsAsync()).granted;}catch{return false;}}
 async function schedule(state:AppState,t:T){
  if(!isNative)return;
@@ -38,4 +57,4 @@ async function schedule(state:AppState,t:T){
 }
 let queue=Promise.resolve();
 export function syncNotices(state:AppState,t:T){queue=queue.then(()=>schedule(state,t)).catch(()=>{});}
-export async function sendBudgetNotice(title:string,body:string){if(!isNative)return false;try{if(!(await N.getPermissionsAsync()).granted)return false;await setup();await N.scheduleNotificationAsync({content:{title,body},trigger:{channelId:channel}});return true;}catch{return false;}}
+export async function sendBudgetNotice(title:string,body:string){if(!isNative)return false;try{if(!(await N.getPermissionsAsync()).granted)return false;await setup();await N.scheduleNotificationAsync({content:{title,body},trigger:{channelId:alertChannel}});return true;}catch{return false;}}
