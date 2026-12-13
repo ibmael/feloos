@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking, PermissionsAndroid, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { AppState, Linking, PermissionsAndroid, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing, type as typeScale, themedStyles } from '../theme';
-import { Button, Card, Chip, Header, Screen, Text, useLayout } from '../components/ui';
+import { colors, radius, spacing, themedStyles } from '../theme';
+import { Button, Card, Chip, Field, Header, Screen, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { parseBankMessage, type ParsedMessage } from '../lib/parseBankMessage';
 import { dayLabel } from '../lib/dates';
@@ -204,7 +204,7 @@ export function Capture({ nav }: { nav: Nav }) {
         <Text weight="semibold" size={14} align={layout.textAlign}>
           {t('capturePaste')}
         </Text>
-        <TextInput
+        <Field
           multiline
           value={text}
           onChangeText={(value) => {
@@ -213,12 +213,7 @@ export function Capture({ nav }: { nav: Nav }) {
             setParsed(null);
           }}
           placeholder={t('capturePlaceholder')}
-          placeholderTextColor={colors.faint}
-          style={[
-            styles.textarea,
-            typeScale(lang, 'regular', 14),
-            { textAlign: layout.textAlign },
-          ]}
+          style={{ minHeight: 120, fontSize: 14 }}
         />
         <Button label={t('captureParse')} icon="text-search" onPress={() => read()} />
       </Card>
@@ -271,14 +266,5 @@ export function Capture({ nav }: { nav: Nav }) {
 const styles = themedStyles(() => StyleSheet.create({
   captureRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
   iconBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  textarea: {
-    minHeight: 120,
-    backgroundColor: colors.cardMuted,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    padding: spacing.md,
-    textAlignVertical: 'top',
-    color: colors.ink,
-  },
+
 }));

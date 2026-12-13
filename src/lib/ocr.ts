@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { parseReceiptText } from './receipt';
+import { explicitReceiptTotals, parseReceiptText } from './receipt';
 
 /**
  * On-device OCR, two engines, no network and no key.
@@ -24,6 +24,7 @@ export type OcrEngine = 'mlkit' | 'tesseract';
 export interface OcrAttempt {
   engine: OcrEngine;
   text: string;
+  band?: boolean;
 }
 
 /** Why no text came back, in the order the screen should prefer to explain it. */
@@ -38,8 +39,8 @@ export interface OcrProblem {
 
 export type OcrOutcome = { ok: true; attempts: OcrAttempt[] } | ({ ok: false } & OcrProblem);
 
-const MLKIT_TIMEOUT_MS = 20000;
-const TESSERACT_TIMEOUT_MS = 45000;
+const MLKIT_TIMEOUT_MS = 12000;
+const TESSERACT_TIMEOUT_MS = 23000;
 
 // Metro needs static require calls, and each one is wrapped so a module that is
 // missing (or a platform where it cannot load) just means "not available".
@@ -115,11 +116,11 @@ async function readWithMlKit(uri: string): Promise<EngineRead> {
   }
 }
 
-async function readWithTesseract(uri: string): Promise<EngineRead> {
+async function readWithTesseract(uri: string, lang: string, mode: 'auto' | 'column' | 'band'): Promise<EngineRead> {
   const module = loadTesseract();
   if (!module) return { text: null, error: 'Tesseract module not loaded' };
   try {
-    const raw = await withTimeout(module.recognize(uri, 'ara+eng'), TESSERACT_TIMEOUT_MS, 'Tesseract');
+    const raw = await withTimeout(module.recognize(uri, lang, mode), TESSERACT_TIMEOUT_MS, 'Tesseract');
     const text = typeof raw === 'string' ? raw.trim() : '';
     return { text: text || null, error: null };
   } catch (error) {
@@ -137,7 +138,7 @@ function classify(detail: string): OcrFailure {
 }
 
 /** Runs ML Kit first, then Tesseract, and hands back whatever text came out. */
-export async function readReceiptText(uri: string): Promise<OcrOutcome> {
+export async function readReceiptText(uri: string, preferArabic = false): Promise<OcrOutcome> {
   if (!ocrAvailable()) {
     return {
       ok: false,
@@ -148,21 +149,29 @@ export async function readReceiptText(uri: string): Promise<OcrOutcome> {
   }
 
   const attempts: OcrAttempt[] = [];
-  const mlkit = await readWithMlKit(uri);
-  if (mlkit.text) attempts.push({ engine: 'mlkit', text: mlkit.text });
-
-  // ML Kit only has a Latin model, so on an Arabic receipt it returns noise that
-  // still contains the prices as digits. Judging the fallback on digits alone let
-  // that noise through and the total was never found. Judge it on the thing we
-  // actually need: a total in the text.
-  const mlkitTotal = mlkit.text ? parseReceiptText(mlkit.text).total : null;
-  const needsFallback = !mlkit.text || mlkitTotal === null;
+  let mlkit: EngineRead = { text: null, error: null };
   let tesseract: EngineRead = { text: null, error: null };
-  if (needsFallback) {
-    tesseract = await readWithTesseract(uri);
-    if (tesseract.text) attempts.push({ engine: 'tesseract', text: tesseract.text });
-  }
-
+  const takeMlKit = async () => {
+    mlkit = await readWithMlKit(uri);
+    if (mlkit.text) attempts.push({ engine: 'mlkit', text: mlkit.text });
+    return mlkit.text !== null && parseReceiptText(mlkit.text).total !== null;
+  };
+  const takeTesseract = async (mode: 'auto' | 'column' | 'band') => {
+    const result = await readWithTesseract(uri, preferArabic ? 'ara+eng' : 'eng+ara', mode);
+    tesseract = { text: result.text ?? tesseract.text, error: result.error ?? tesseract.error };
+    if (result.text) attempts.push({ engine: 'tesseract', text: result.text, band: mode === 'band' });
+    return result.text !== null && (mode === 'band' ? explicitReceiptTotals(result.text.split(/\r?\n/)).length === 1 : parseReceiptText(result.text).total !== null);
+  };
+  // An Arabic receipt should get the Arabic-capable engine before any guess from the Latin model.
+  if (preferArabic) {
+    const full = await takeTesseract('column');
+    const labelled = attempts.some((a) => explicitReceiptTotals(a.text.split(/\r?\n/)).length === 1);
+    if (!labelled && !tesseract.error) {
+      const band = await takeTesseract('band');
+      if (!band && !full && !tesseract.error) await takeTesseract('auto');
+    }
+    if (!attempts.some((a) => a.band ? explicitReceiptTotals(a.text.split(/\r?\n/)).length === 1 : parseReceiptText(a.text).total !== null)) await takeMlKit();
+  } else if (!(await takeMlKit()) && !(await takeTesseract('auto')) && !tesseract.error) await takeTesseract('band');
   if (attempts.length) return { ok: true, attempts };
 
   const details = [mlkit.error, tesseract.error].filter((entry): entry is string => Boolean(entry));

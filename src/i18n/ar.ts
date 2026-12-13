@@ -350,6 +350,7 @@ export const ar: Dict = {
   receiptOnDevice: 'الصورة مبتسيبش الموبايل.',
   receiptPermission: 'مفيش إذن للكاميرا أو الصور.',
   receiptAmount: 'الإجمالي',
+  receiptSuggested: 'المجموع المحتمل {value} (اضغط لاستخدامه)',
   receiptAmountPlaceholder: 'اكتب الإجمالي',
   receiptMerchant: 'المحل',
   receiptMerchantPlaceholder: 'اسم المحل أو المطعم',
