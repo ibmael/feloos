@@ -39,12 +39,12 @@ export function Home({ nav }: { nav: Nav }) {
   return (
     <Screen padded={false}>
       <View style={[styles.topBar, { flexDirection: layout.row }]}>
-        <Avatar uri={state.settings.avatar} name={state.settings.name} size={66} />
+        <Avatar uri={state.settings.avatar} name={state.settings.name} size={44} />
         <View style={{ flex: 1 }}>
           <Text size={13} color={colors.muted} align={layout.textAlign}>
             {t('appName')} · {t('appTag')}
           </Text>
-          <Text weight="bold" size={22} align={layout.textAlign} numberOfLines={2}>
+          <Text weight="bold" size={22} align={layout.textAlign}>
             {state.settings.name.trim() ? t('greeting', { name: state.settings.name }) : t('greetingNoName')}
           </Text>
         </View>
