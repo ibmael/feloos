@@ -44,7 +44,7 @@ export function Home({ nav }: { nav: Nav }) {
           <Text size={13} color={colors.muted} align={layout.textAlign}>
             {t('appName')} · {t('appTag')}
           </Text>
-          <Text weight="bold" size={24} align={layout.textAlign} numberOfLines={2}>
+          <Text weight="bold" size={22} align={layout.textAlign} numberOfLines={2}>
             {state.settings.name.trim() ? t('greeting', { name: state.settings.name }) : t('greetingNoName')}
           </Text>
         </View>
@@ -282,9 +282,8 @@ const styles = themedStyles(() => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
-    minHeight: 96,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
   },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
   amountRow: { alignItems: 'flex-end', gap: 6, marginTop: 2 },

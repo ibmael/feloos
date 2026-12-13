@@ -78,10 +78,10 @@ export function Settings({ nav }: { nav: Nav }) {
         <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
           <Avatar uri={settings.avatar} name={settings.name} size={84} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text weight="bold" size={19} align={layout.textAlign} numberOfLines={2}>
+            <Text weight="semibold" size={16} align={layout.textAlign} numberOfLines={2}>
               {settings.name || t('you')}
             </Text>
-            <Text size={13} color={colors.muted} align={layout.textAlign} numberOfLines={1}>
+            <Text size={12} color={colors.muted} align={layout.textAlign} numberOfLines={1}>
               {t('plan')} · {settings.currency}
             </Text>
           </View>
