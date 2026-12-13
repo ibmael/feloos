@@ -76,12 +76,12 @@ export function Settings({ nav }: { nav: Nav }) {
 
       <Card style={{ gap: spacing.md }}>
         <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
-          <Avatar uri={settings.avatar} name={settings.name} size={84} />
+          <Avatar uri={settings.avatar} name={settings.name} size={56} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text weight="semibold" size={16} align={layout.textAlign} numberOfLines={2}>
+            <Text weight="semibold" size={16} align={layout.textAlign}>
               {settings.name || t('you')}
             </Text>
-            <Text size={12} color={colors.muted} align={layout.textAlign} numberOfLines={1}>
+            <Text size={12} color={colors.muted} align={layout.textAlign}>
               {t('plan')} · {settings.currency}
             </Text>
           </View>
