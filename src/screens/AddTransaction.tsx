@@ -10,7 +10,7 @@ import { CURRENCIES, parseAmount, type CurrencyCode } from '../lib/money';
 import type { Capture, Txn } from '../types';
 import type { Nav } from '../nav';
 
-export function AddTransaction({ nav, capture, savedTxn }: { nav: Nav; capture?: Capture; savedTxn?: Txn }) {
+export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: Nav; capture?: Capture; savedTxn?: Txn; focusAmount?: boolean }) {
   const { state, t, lang, actions } = useStore();
   const layout = useLayout();
   const original = capture ?? savedTxn;
@@ -132,6 +132,7 @@ export function AddTransaction({ nav, capture, savedTxn }: { nav: Nav; capture?:
             }}
             keyboardType="decimal-pad"
             placeholder="0"
+            autoFocus={focusAmount} accessibilityLabel={t('amount')}
             placeholderSize={17}
             style={{ fontSize: 28, minHeight: 60 }}
           />

@@ -33,5 +33,10 @@ fun main() {
   check(PaymentNotification.parse(cib, "", "Salary deposit pending EGP 1000") == null)
   check(PaymentNotification.parse(cib, "", "Purchase credited and debited EGP 1000") == null)
   check(PaymentNotification.parse(ip, "", "تم تحويل ٢٥٠٫٥٠ جنيه رقم العملية 99887766") == null)
-  println("27 payment parser assertions passed")
+  check(PaymentNotification.parseSms("BANQUEMISR", "BM credit card *****1234 now debited by EGP 240 at MARKET on 12/10/2026, available now EGP 5000.00")?.amount == 240.0)
+  check(PaymentNotification.parseSms("QNBALAHLI", "Your Credit Card ****1234 had a Successful transaction of EGP 250 @MARKET, your available bal.EGP 9100.50.")?.amount == 250.0)
+  check(PaymentNotification.parseSms("AAIB", "تم تحويل مبلغ ٣٠٠٫٠٠ جنيه من حسابك إلى حساب سامي يوم 12/10/26")?.amount == 300.0)
+  check(PaymentNotification.parseSms("AAIB-OTP", "تم خصم ٢٠٠ جنيه") == null)
+  check(PaymentNotification.parseSms("QNB", "Successful transaction of EGP 250") == null)
+  println("32 payment parser assertions passed")
 }
