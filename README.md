@@ -1,93 +1,124 @@
-# Feloos — فلوس
+<div dir="rtl">
 
-A calm, card-based budget app in React Native (Expo). Arabic + English, Cairo font for Arabic,
-EGP / SAR / AED / EUR only.
+# فلوس
 
-## Run it
+تطبيق ميزانية شخصي بالعربي والإنجليزي، بيشتغل على أندرويد، وبيسجّل مصاريفك بسرعة من غير ما تفتح التطبيق وتفضل تدوّر.
+
+فلوس بيقرا إشعارات إنستاباي والبنوك اللي انت سمحت له بيها، ورسايل البنك لو وافقت، ويحوّلها لعملية مستنية مراجعتك. مفيش حاجة بتتحسب في ميزانيتك غير لما تشوفها وتحفظها بنفسك.
+
+## الشاشات
+
+| الرئيسية | العمليات | الميزانية |
+| --- | --- | --- |
+| ![الرئيسية](docs/screenshots/home-ar.png) | ![العمليات](docs/screenshots/ledger-ar.png) | ![الميزانية](docs/screenshots/budgets-ar.png) |
+
+| الالتقاط التلقائي | القفل | إضافة مصروف |
+| --- | --- | --- |
+| ![الالتقاط التلقائي](docs/screenshots/capture-ar.png) | ![القفل](docs/screenshots/lock-ar.png) | ![إضافة مصروف](docs/screenshots/add-en-dark.png) |
+
+## اللي بيعمله
+
+**سجّل**
+- إضافة مصروف أو دخل أو سحب، بكاميرا أو بكتابة أو بالصوت.
+- قراءة الإشعارات من إنستاباي والبنوك المدعومة، ورسايل البنك لو سمحت لها، وكل حاجة بتوصلك كمسودة تراجعها وتعدّلها قبل الحفظ.
+- تصوير فاتورة وقراءة الإجمالي منها.
+- تكرار العملية نفسها تلقائيًا مع تذكير قبل الميعاد.
+
+**شوف**
+- الرئيسية فيها مصروف اليوم وآخر ٧ أيام والميزانية.
+- العمليات: بحث وفلترة بالتاريخ والفئة والحساب.
+- تقارير: أعلى الفئات، متوسط اليوم، وأماكن الصرف.
+- تقويم شهري: كل يوم بصرفه، ودوس على اليوم تشوف عملياته.
+
+**تحكم**
+- ميزانية لكل فئة مع تنبيه قبل ما تتعداها.
+- أهداف توفير بشريط تقدّم.
+- أكتر من حساب، كل واحد بعملته، والإجمالي في عملة واحدة.
+- ميزانية البيت مقسومة على الأعضاء، ومخزون البيت بتنبيهات لما يخلص.
+- قفل التطبيق ببصمة التليفون، اختياري.
+- تصدير CSV ونسخة كاملة تقدر ترجّعها.
+- ودجت على الشاشة الرئيسية يفتح إضافة مصروف على خانة المبلغ.
+
+## التقنيات
+
+React Native مع Expo، وTypeScript. الجزء الأصلي من أندرويد مكتوب بـ Kotlin في وحدات محلية: قارئ الإشعارات، وقارئ رسايل البنك، والودجت. قراءة الفواتير بـ ML Kit مع Tesseract كخطة بديلة، وده بيشتغل على التليفون نفسه.
+
+## تشغيله عندك
 
 ```bash
 npm install
 npx expo start
 ```
 
-Scan the QR code with **Expo Go** on Android (Play Store). Phone and computer must be on the
-same Wi-Fi; if the network blocks it, `npx expo start --tunnel`.
-
-Web preview (same codebase, react-native-web):
+على أندرويد:
 
 ```bash
-npx expo start --web
-# or a static build
-npx expo export --platform web
+npx expo run:android
 ```
 
-## What is implemented
+الوحدات الأصلية (قارئ الإشعارات والودجت) مش بتشتغل في Expo Go، محتاجة بناء أندرويد.
 
-- Onboarding: language, country + currency (EG / SA / AE / DE only), name, optional sample data.
-- Home: monthly spend hero, budget progress, month switcher, recent transactions, budget warning card.
-- Add transaction: custom keypad, category grid, account picker, note, plus "quick entry"
-  (`150 pounds on fuel` / `١٥٠ جنيه بنزين`) that parses amount, currency, category and merchant.
-- Budgets: per-category monthly limits with an alert threshold (70 / 80 / 90%) and an in-app warning
-  the first time a category crosses it.
-- Reports: week / month, total vs last period, donut by category, daily or weekly bars, top places, insight.
-- Savings goals with progress rings and contributions.
-- Accounts and currencies: multiple accounts, each in its own currency, one converted total, rate table.
-- Household: shared monthly budget, member shares, shared expenses.
-- Ask your data: local question answering over your own transactions (EN + AR), e.g.
-  "how much did I spend on food this month?".
-- Auto capture: bank SMS / notification parser for EG, SA, AE and DE message formats.
-- Profile photo: pick a picture from the phone, use it as the app avatar, change or remove it later (stored on the device only).
-- Receipt scanning: photograph a receipt (or pick a photo) and the app reads the total, the place and the date on the phone, then opens the add form filled in for you to confirm. Nothing is guessed: when the total cannot be read it says so and asks for it.
-- Daily picture: today's spending and today's bank withdrawals shown apart, with the running daily average for the month and a short day-by-day strip. A withdrawal is its own transaction kind, so cash out of the bank never inflates your spending.
+## بناء الـ APK والتوقيع
 
-- Settings: language, country, currency, budget alerts, privacy (data stays on device, JSON export, erase).
+البناء بيحصل على GitHub Actions: `.github/workflows/android-release.yml` بيطلّع APK لمعمارية ARM64 من غير توقيع، والتوقيع بيحصل على الجهاز بمفتاح مش موجود في المستودع. الـ workflow بيبني من غير resource shrinking عن قصد، لأن ضغط الموارد بيشيل نغمة الإشعارات اللي بيتنادى عليها من الجافاسكريبت ومش بيتشاور عليها من الكود المترجم.
 
-Everything is stored on the device (AsyncStorage). No account, no server.
+## العربي والإنجليزي
 
-## Structure
+التطبيق كامل بالعربي والإنجليزي، بخط Cairo، وبيتبع لغة التليفون أول مرة وبعد كده تختار انت. الاتجاه RTL حقيقي مش معكوس بالعافية، والأرقام والعملات بتتعرض في الاتجاه الصح في اللغتين.
 
-```
-App.tsx                 app shell, fonts, navigation stack, tab bar
-src/theme.ts            design tokens (colors, spacing, type scale, AR/EN font families)
-src/i18n/               en.ts, ar.ts, tiny translate helper with {placeholders}
-src/store.tsx           app state, persistence, actions, budget alerts
-src/lib/                money + FX, dates (Saturday-first week), categories, selectors,
-                        receipt text parser (total/place/date), on-device OCR wrapper,
-                        natural-language expense parser, bank message parser, ask-your-data engine, avatar picker, seed data
-src/components/         ui primitives, charts (react-native-svg), tab bar
-src/screens/            onboarding, home, add, budgets, reports, goals, accounts, household, ask, capture, voice, settings
-```
+## اللي لسه متجرّبش على تليفون
 
-## Known limits in this build
+الشفافية أهم من الشكل: الحاجات دي متأكدين منها في المحاكي والاختبارات لكن لسه محتاجة تجربة على جهاز حقيقي.
 
-- Auto capture from real SMS / notifications needs the full Android build with SMS and
-  notification access (not available in Expo Go). The parser and the paste-a-message flow are real;
-  wiring it to a notification listener is the next step for an APK.
-- Voice input uses the Web Speech API when available (browser / PWA). In Expo Go it falls back to
-  typing or the keyboard's own dictation, since speech recognition needs a native module.
-- Exchange rates are static reference rates in `src/lib/money.ts`; edit them in code or extend the
-  rates sheet to fetch live ones.
-- Receipt reading uses Google ML Kit text recognition (`expo-mlkit-ocr`), which is native code: it runs
-  in an installed Android build (development build or APK), not in Expo Go and not in the browser. The
-  screen says so and lets you type the total instead.
-- ML Kit has no Arabic script model. Its recognisers cover Latin, Chinese, Devanagari, Japanese and
-  Korean (https://developers.google.com/ml-kit/vision/text-recognition/v2). Receipts printed in Latin
-  script, and mixed receipts where the total line is Latin or numeric, read fine; an Arabic-only
-  receipt may come back partly unreadable, and then no total is offered. The parser itself understands
-  Arabic receipts (Arabic-Indic digits, الإجمالي / المجموع / المطلوب), so it extracts correctly whenever
-  the text does come through. An Arabic OCR model would need a second engine.
+- البصمة نفسها والحوار اللي بيفتح من النظام، والرجوع لرمز قفل الشاشة.
+- إن القفل يستنى ٣٠ ثانية غياب قبل ما يرجع.
+- شاشة البداية ٤ ثواني على تشغيل بارد حقيقي.
+- إن نغمة الإشعارات بتتسمع فعلًا على التليفون، وإن القنوات الجديدة بتظهر في إعدادات أندرويد.
+- إشعار المسودات لما عملية تتسجل.
+- ودجت الشاشة الرئيسية على لانشر جهاز حقيقي.
+- إذن رسايل البنك على تثبيت من برّه المتجر.
+- قراءة الفواتير على فواتير حقيقية متنوعة.
 
-## Builds
+</div>
 
-`app.json` is set up for EAS: package id `com.ibrahim.feloos`, version code, icon, splash, the camera
-and photo permissions, and the `expo-mlkit-ocr` and `expo-image-picker` config plugins. `eas.json` has
-three profiles; the APK one is `preview`.
+---
 
-```
-npm install -g eas-cli
-eas login                       # the account's own login, never stored in the project
-eas build -p android --profile preview   # APK for the phone
+# Feloos
+
+A personal budget app for Android, in Arabic and English, built to record a purchase before you lose the receipt or the will to type it.
+
+Feloos reads the notifications of InstaPay and the banks you allow, and bank texts if you grant that, and turns each one into a draft. Nothing enters your budget until you have seen it, edited it and saved it yourself.
+
+## What it does
+
+**Record** - expenses, income and withdrawals by camera, typing or voice; drafts from supported bank notifications and texts, every one editable before it counts; receipt photos read on the phone; repeating bills with a reminder before they land.
+
+**See** - today and the last seven days on the home screen; a searchable, filterable ledger; reports with top categories, daily average and places; a month calendar with each day's total.
+
+**Control** - a limit per category with an alert before you cross it; savings goals; several accounts, each in its own currency, totalled in one; a shared household budget and home stock with low alerts; an optional app lock; CSV and full backup export; a home screen widget that opens a new expense with the amount ready.
+
+## Stack
+
+React Native with Expo and TypeScript. The Android side is Kotlin in local Expo modules: the notification listener, the bank SMS receiver and the widget. Receipts are read with ML Kit and Tesseract as the fallback, entirely on the device.
+
+## Run it
+
+```bash
+npm install
+npx expo start
+npx expo run:android   # needed for the native modules
 ```
 
-The APK is what makes receipt reading and the live SMS/notification capture work; Expo Go cannot load
-native modules.
+The native modules do not run in Expo Go.
+
+## Build and signing
+
+`.github/workflows/android-release.yml` builds an unsigned ARM64 APK on GitHub Actions; signing happens offline with a key that is not in this repository. The build runs with resource shrinking off on purpose: shrinking removes the notification chime, which is referenced by name from JavaScript and never from compiled code.
+
+## Honest note
+
+These are verified in tests and in the app's own screens but not yet on a physical device: the real biometric prompt and its device-credential fallback; the 30 second grace before the lock returns; the four second launch screen on a cold start; that the custom chime is heard and the new channels appear in Android settings; the capture-draft notice; the widget on a real launcher; the SMS permission on a sideloaded install; and receipt reading on a wide range of real receipts.
+
+## Licence
+
+Personal project, shared as it is.
