@@ -10,10 +10,11 @@ import {occurrence,validDay,type Frequency} from '../lib/recurring';
 import {readReceiptAmount,normalizeDigits} from '../lib/receipt';
 import {INCOME_CATEGORIES,SPEND_CATEGORIES} from '../lib/categories';
 import {allowNotices} from '../lib/localNotices';
+import { convert } from '../lib/money';
 export function Recurring({nav}:{nav:Nav}){
  const {state,t,money,actions}=useStore(); const layout=useLayout(); const today=isoDate(new Date());
  const [editing,setEditing]=useState<RecurringRule|null>(null),[price,setPrice]=useState(''),[remError,setRemError]=useState(false),[confirm,setConfirm]=useState<{rule:RecurringRule;action:'skip'|'remove'}>();
- const start=(r?:RecurringRule)=>{setPrice(r?String(r.amount):'');setRemError(false);setEditing(r??{id:'',title:'',amount:0,kind:'expense',category:'bills',currency:state.accounts[0]?.currency??state.settings.currency,accountId:state.accounts[0]?.id??'',anchor:today,frequency:'monthly',nextIndex:0,reminder:false});};
+ const start=(r?:RecurringRule)=>{setPrice(r?String(convert(r.amount,r.currency,state.settings.currency)):'');setRemError(false);setEditing(r?{...r,currency:state.settings.currency}:{id:'',title:'',amount:0,kind:'expense',category:'bills',currency:state.settings.currency,accountId:state.accounts[0]?.id??'',anchor:today,frequency:'monthly',nextIndex:0,reminder:false});};
  const patch=(x:Partial<RecurringRule>)=>setEditing(e=>e?{...e,...x}:e);
  const amount=readReceiptAmount(price);const valid=!!editing?.title.trim()&&!!amount&&validDay(editing.anchor)&&state.accounts.some(a=>a.id===editing.accountId);
  const row=(children:React.ReactNode)=><View style={{flexDirection:layout.row,gap:spacing.sm,flexWrap:'wrap'}}>{children}</View>;

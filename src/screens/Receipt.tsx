@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { withExternalIntent } from '../lib/externalIntent';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, themedStyles } from '../theme';
@@ -89,7 +90,7 @@ export function Receipt({ nav }: { nav: Nav }) {
       setPhase('camera');
       return;
     }
-    const status = permission?.granted ? permission : await requestPermission();
+    const status = permission?.granted ? permission : await withExternalIntent(() => requestPermission());
     if (!status?.granted) {
       setNotice(t('receiptPermission'));
       return;
@@ -109,7 +110,7 @@ export function Receipt({ nav }: { nav: Nav }) {
 
   const pickFromLibrary = async () => {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      const result = await withExternalIntent(() => ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 }));
       if (result.canceled || !result.assets?.length) return;
       await scanUri(result.assets[0].uri);
     } catch {
@@ -124,7 +125,7 @@ export function Receipt({ nav }: { nav: Nav }) {
     if (value === null || !account || !dateValid) return;
     actions.addTxn({
       amount: value,
-      currency: account.currency,
+      currency: state.settings.currency,
       kind: 'expense',
       category,
       accountId: account.id,
@@ -334,7 +335,7 @@ export function Receipt({ nav }: { nav: Nav }) {
               <Chip label={t('receiptSuggested', {value: draft.suggestedTotal})} icon="calculator-variant-outline" onPress={() => setAmount(draft.suggestedTotal!.toFixed(2))} />
             ) : null}
             <Text size={11} color={colors.faint} align={layout.textAlign}>
-              {account ? `${CURRENCIES[account.currency].code} · ${account.name}` : ''}
+              {account ? `${state.settings.currency} · ${account.name}` : ''}
               {engine ? ` · ${t(engine === 'tesseract' ? 'receiptEngineTesseract' : 'receiptEngineMlkit')}` : ''}
             </Text>
           </View>

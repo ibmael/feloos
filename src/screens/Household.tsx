@@ -9,13 +9,14 @@ import { householdSpend } from '../lib/selectors';
 import { categoryColor, categoryIcon, categoryTint } from '../lib/categories';
 import { CategoryBadge } from '../components/ui';
 import type { Nav } from '../nav';
+import { convert } from '../lib/money';
 
 export function Household({ nav }: { nav: Nav }) {
   const { state, t, lang, money, actions } = useStore();
   const layout = useLayout();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [memberName, setMemberName] = useState('');
-  const [budgetText, setBudgetText] = useState(String(state.household.budget));
+  const [budgetText, setBudgetText] = useState(String(convert(state.household.budget, state.household.currency, state.settings.currency)));
 
   const month = monthKey(new Date());
   const range = useMemo(() => monthRange(month), [month]);
@@ -159,7 +160,7 @@ export function Household({ nav }: { nav: Nav }) {
           keyboardType="numeric"
           onEndEditing={() => {
             const value = Number(budgetText.replace(/[^\d.]/g, ''));
-            if (value) actions.updateHousehold({ budget: value });
+            if (value) actions.updateHousehold({ budget: value, currency: state.settings.currency });
           }}
         />
         <Text size={11} color={colors.faint} align={layout.textAlign}>
