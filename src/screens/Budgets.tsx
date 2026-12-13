@@ -20,6 +20,7 @@ import { monthKey } from '../lib/dates';
 import { budgetUsage } from '../lib/selectors';
 import { SPEND_CATEGORIES, categoryColor, categoryIcon, categoryTint, type CategoryId } from '../lib/categories';
 import type { Nav } from '../nav';
+import { convert } from '../lib/money';
 
 export function Budgets({ nav }: { nav: Nav }) {
   const { state, t, money, num, actions } = useStore();
@@ -32,7 +33,7 @@ export function Budgets({ nav }: { nav: Nav }) {
 
   const month = monthKey(new Date());
   const usage = useMemo(() => budgetUsage(state, month), [state, month]);
-  const totalLimit = usage.reduce((sum, u) => sum + u.budget.amount, 0);
+  const totalLimit = usage.reduce((sum, u) => sum + u.limit, 0);
   const totalSpent = usage.reduce((sum, u) => sum + u.spent, 0);
 
   const openNew = () => {
@@ -48,7 +49,7 @@ export function Budgets({ nav }: { nav: Nav }) {
     if (!budget) return;
     setEditing(id);
     setCategory(budget.category);
-    setAmountText(String(budget.amount));
+    setAmountText(String(convert(budget.amount, budget.currency, state.settings.currency)));
     setThreshold(budget.alertAt);
     setSheetOpen(true);
   };
@@ -114,7 +115,7 @@ export function Budgets({ nav }: { nav: Nav }) {
                         {t(`cat.${entry.budget.category}` as 'cat.food')}
                       </Text>
                       <Text size={11} color={colors.muted} align={layout.textAlign}>
-                        {money(entry.spent, undefined, { decimals: 0 })} / {money(entry.budget.amount, undefined, { decimals: 0 })}
+                        {money(entry.spent, undefined, { decimals: 0 })} / {money(entry.limit, undefined, { decimals: 0 })}
                       </Text>
                     </View>
                     <View

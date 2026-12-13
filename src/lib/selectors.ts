@@ -165,6 +165,8 @@ export function dailySeries(state: AppState, range: Range): { date: string; amou
 
 export interface BudgetUsage {
   budget: Budget;
+  /** Limit and spend both converted into the settings currency. */
+  limit: number;
   spent: number;
   ratio: number;
   remaining: number;
@@ -180,6 +182,7 @@ export function budgetUsage(state: AppState, month: string): BudgetUsage[] {
       const limit = toBase(state, budget.amount, budget.currency);
       return {
         budget,
+        limit,
         spent,
         ratio: limit > 0 ? spent / limit : 0,
         remaining: limit - spent,

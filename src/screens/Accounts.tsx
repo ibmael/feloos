@@ -79,11 +79,7 @@ export function Accounts({ nav }: { nav: Nav }) {
                   <Text weight="semibold" size={15}>
                     {money(balance, account.currency, { decimals: 0 })}
                   </Text>
-                  {account.currency !== base ? (
-                    <Text size={10} color={colors.faint}>
-                      ≈ {money(balance * rateLine(account.currency, base), base, { decimals: 0 })}
-                    </Text>
-                  ) : null}
+
                 </View>
                 {state.accounts.length > 1 ? (
                   <Pressable onPress={() => actions.removeAccount(account.id)} hitSlop={8}>
