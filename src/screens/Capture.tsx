@@ -16,7 +16,7 @@ export function Capture({ nav }: { nav: Nav }) {
   const [text, setText] = useState('');
   const [parsed, setParsed] = useState<ParsedMessage | null>(null);
   const [tried, setTried] = useState(false);
-  const smsAvailable = Platform.OS === 'android' && Constants.expoConfig?.extra?.bankSms === true;
+  const smsAvailable = Constants.expoConfig?.extra?.bankSms === true;
   const [smsEnabled, setSmsEnabled] = useState(false);
   const [smsBlocked, setSmsBlocked] = useState(false);
   const [permission, setPermission] = useState(() => actions.captureStatus());
@@ -25,7 +25,7 @@ export function Capture({ nav }: { nav: Nav }) {
   const refresh = useCallback(() => {
     syncCaptures();
     setPermission(captureStatus());
-    if (smsAvailable) void PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECEIVE_SMS).then(setSmsEnabled).catch(() => {});
+    if (smsAvailable && Platform.OS === 'android') void PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECEIVE_SMS).then(setSmsEnabled).catch(() => {});
   }, [syncCaptures, captureStatus, smsAvailable]);
 
   useEffect(() => {
@@ -36,7 +36,7 @@ export function Capture({ nav }: { nav: Nav }) {
   }, [refresh, syncCaptures]);
 
   const requestSms = async () => {
-    if (!smsAvailable) return;
+    if (!smsAvailable || Platform.OS !== 'android') return;
     if (smsBlocked) {
       void Linking.openSettings().catch(() => {});
       return;
