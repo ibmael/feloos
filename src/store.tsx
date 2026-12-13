@@ -1,0 +1,438 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createSeedState } from './lib/seed';
+import { makeT, type Lang, type T, type TKey } from './i18n';
+import type {
+  Account,
+  AppState,
+  Budget,
+  Goal,
+  Household,
+  Member,
+  Settings,
+  Txn,
+  TxnKind,
+  TxnSource,
+} from './types';
+import type { CategoryId } from './lib/categories';
+import { currencyForCountry, formatMoney, formatNumber, type CountryCode, type CurrencyCode } from './lib/money';
+import { isoDate, monthKey } from './lib/dates';
+import { budgetUsage, toBase } from './lib/selectors';
+
+const STORAGE_KEY = 'feloos.state.v1';
+
+export interface Toast {
+  tone: 'info' | 'warn' | 'danger';
+  title: string;
+  body?: string;
+}
+
+export interface NewTxnInput {
+  amount: number;
+  currency?: CurrencyCode;
+  kind?: TxnKind;
+  category: CategoryId;
+  accountId?: string;
+  note?: string;
+  merchant?: string;
+  date?: string;
+  source?: TxnSource;
+  household?: boolean;
+}
+
+interface StoreValue {
+  state: AppState;
+  ready: boolean;
+  lang: Lang;
+  dir: 'ltr' | 'rtl';
+  isRTL: boolean;
+  t: T;
+  toast: Toast | null;
+  money: (value: number, currency?: CurrencyCode, opts?: { decimals?: number; bare?: boolean; signed?: boolean }) => string;
+  num: (value: number, decimals?: number) => string;
+  actions: {
+    completeOnboarding: (input: { name: string; lang: Lang; country: CountryCode; currency: CurrencyCode; sample: boolean }) => void;
+    setLang: (lang: Lang) => void;
+    setCountry: (country: CountryCode, currency?: CurrencyCode) => void;
+    setBaseCurrency: (currency: CurrencyCode) => void;
+    updateSettings: (patch: Partial<Settings>) => void;
+    setAvatar: (uri: string | null) => void;
+    addTxn: (input: NewTxnInput) => Txn;
+    removeTxn: (id: string) => void;
+    upsertBudget: (input: { id?: string; category: CategoryId; amount: number; alertAt?: number }) => void;
+    removeBudget: (id: string) => void;
+    addGoal: (input: { name: string; emoji?: string; target: number; saved?: number }) => void;
+    contributeToGoal: (id: string, amount: number) => void;
+    removeGoal: (id: string) => void;
+    addAccount: (input: { name: string; kind: Account['kind']; currency: CurrencyCode; opening: number }) => void;
+    removeAccount: (id: string) => void;
+    updateHousehold: (patch: Partial<Household>) => void;
+    addMember: (name: string) => void;
+    removeMember: (id: string) => void;
+    eraseAll: () => void;
+    showToast: (toast: Toast) => void;
+    dismissToast: () => void;
+  };
+}
+
+const StoreContext = createContext<StoreValue | null>(null);
+
+function initialState(): AppState {
+  return createSeedState({ name: '', country: 'EG', currency: 'EGP', sample: true });
+}
+
+function uid(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<AppState>(initialState);
+  const [ready, setReady] = useState(false);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        if (!cancelled && raw) {
+          const parsed = JSON.parse(raw) as AppState;
+          if (parsed && parsed.version === 1 && parsed.settings) setState(parsed);
+        }
+      } catch {
+        // A corrupt payload falls back to the starter state.
+      } finally {
+        if (!cancelled) setReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
+    }, 200);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, [state, ready]);
+
+  const lang = state.settings.lang;
+  const t = useMemo(() => makeT(lang), [lang]);
+  const money = useCallback(
+    (value: number, currency?: CurrencyCode, opts?: { decimals?: number; bare?: boolean; signed?: boolean }) =>
+      formatMoney(value, currency ?? state.settings.currency, lang, opts),
+    [lang, state.settings.currency]
+  );
+  const num = useCallback((value: number, decimals = 2) => formatNumber(value, decimals), []);
+
+  const showToast = useCallback((next: Toast) => {
+    setToast(next);
+    setTimeout(() => setToast(null), 4200);
+  }, []);
+
+  const dismissToast = useCallback(() => setToast(null), []);
+
+  const completeOnboarding = useCallback<StoreValue['actions']['completeOnboarding']>((input) => {
+    setState((prev) => {
+      const seeded = createSeedState({
+        name: input.name.trim(),
+        country: input.country,
+        currency: input.currency,
+        sample: input.sample,
+      });
+      return {
+        ...seeded,
+        settings: {
+          ...seeded.settings,
+          lang: input.lang,
+          country: input.country,
+          currency: input.currency,
+          name: input.name.trim(),
+          onboarded: true,
+        },
+      };
+    });
+  }, []);
+
+  const setLang = useCallback((next: Lang) => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, lang: next } }));
+  }, []);
+
+  const setCountry = useCallback((country: CountryCode, currency?: CurrencyCode) => {
+    setState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        country,
+        currency: currency ?? currencyForCountry(country),
+      },
+    }));
+  }, []);
+
+  const setBaseCurrency = useCallback((currency: CurrencyCode) => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, currency } }));
+  }, []);
+
+  const setAvatar = useCallback((uri: string | null) => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, avatar: uri ?? undefined } }));
+  }, []);
+
+  const updateSettings = useCallback((patch: Partial<Settings>) => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+  }, []);
+
+  const addTxn = useCallback<StoreValue['actions']['addTxn']>(
+    (input) => {
+      const accountId = input.accountId ?? state.accounts[0]?.id ?? 'acc_bank';
+      const account = state.accounts.find((a) => a.id === accountId);
+      const created: Txn = {
+        id: uid('txn'),
+        amount: Math.abs(input.amount),
+        currency: input.currency ?? account?.currency ?? state.settings.currency,
+        kind: input.kind ?? 'expense',
+        category: input.category,
+        accountId,
+        note: input.note?.trim() ?? '',
+        merchant: input.merchant?.trim() || undefined,
+        date: input.date ?? isoDate(new Date()),
+        source: input.source ?? 'manual',
+        createdAt: Date.now(),
+        household: input.household,
+      };
+
+      setState((prev) => {
+        const next: AppState = { ...prev, txns: [created, ...prev.txns] };
+        if (prev.settings.budgetAlerts && created.kind === 'expense') {
+          const month = monthKey(created.date);
+          const usage = budgetUsage(next, month).find((u) => u.budget.category === created.category);
+          if (usage) {
+            const threshold = usage.budget.alertAt ?? next.settings.alertAt;
+            const level = usage.ratio >= 1 ? 'over' : usage.ratio * 100 >= threshold ? 'warn' : null;
+            const key = level ? `${month}:${usage.budget.id}:${level}` : '';
+            if (level && !next.alertsSeen.includes(key)) {
+              const category = t(`cat.${created.category}` as TKey);
+              const body =
+                level === 'over'
+                  ? t('overBudgetBody', {
+                      category,
+                      amount: formatMoney(Math.abs(usage.remaining), next.settings.currency, next.settings.lang),
+                    })
+                  : t('budgetAlertBody', {
+                      category,
+                      percent: Math.round(usage.ratio * 100),
+                    });
+              setTimeout(
+                () =>
+                  showToast({
+                    tone: level === 'over' ? 'danger' : 'warn',
+                    title: t(level === 'over' ? 'overBudgetTitle' : 'budgetAlertTitle'),
+                    body,
+                  }),
+                350
+              );
+              return { ...next, alertsSeen: [...next.alertsSeen, key] };
+            }
+          }
+        }
+        return next;
+      });
+
+      return created;
+    },
+    [showToast, state.accounts, state.settings.currency, t]
+  );
+
+  const removeTxn = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, txns: prev.txns.filter((txn) => txn.id !== id) }));
+  }, []);
+
+  const upsertBudget = useCallback<StoreValue['actions']['upsertBudget']>((input) => {
+    setState((prev) => {
+      const existing = input.id ? prev.budgets.find((b) => b.id === input.id) : prev.budgets.find((b) => b.category === input.category);
+      if (existing) {
+        return {
+          ...prev,
+          budgets: prev.budgets.map((b) =>
+            b.id === existing.id
+              ? { ...b, amount: input.amount, category: input.category, alertAt: input.alertAt ?? b.alertAt }
+              : b
+          ),
+        };
+      }
+      const budget: Budget = {
+        id: uid('bud'),
+        category: input.category,
+        amount: input.amount,
+        currency: prev.settings.currency,
+        alertAt: input.alertAt ?? prev.settings.alertAt,
+      };
+      return { ...prev, budgets: [...prev.budgets, budget] };
+    });
+  }, []);
+
+  const removeBudget = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, budgets: prev.budgets.filter((b) => b.id !== id) }));
+  }, []);
+
+  const addGoal = useCallback<StoreValue['actions']['addGoal']>((input) => {
+    setState((prev) => ({
+      ...prev,
+      goals: [
+        {
+          id: uid('goal'),
+          name: input.name,
+          emoji: input.emoji ?? '🎯',
+          target: input.target,
+          saved: input.saved ?? 0,
+          currency: prev.settings.currency,
+        },
+        ...prev.goals,
+      ],
+    }));
+  }, []);
+
+  const contributeToGoal = useCallback((id: string, amount: number) => {
+    setState((prev) => ({
+      ...prev,
+      goals: prev.goals.map((g) => (g.id === id ? { ...g, saved: Math.max(0, g.saved + amount) } : g)),
+    }));
+  }, []);
+
+  const removeGoal = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }));
+  }, []);
+
+  const addAccount = useCallback<StoreValue['actions']['addAccount']>((input) => {
+    const palette = ['#0E7490', '#5B7FD4', '#C2607E', '#12805C', '#D98B2B'];
+    setState((prev) => ({
+      ...prev,
+      accounts: [
+        ...prev.accounts,
+        {
+          id: uid('acc'),
+          name: input.name,
+          kind: input.kind,
+          currency: input.currency,
+          opening: input.opening,
+          color: palette[prev.accounts.length % palette.length],
+        },
+      ],
+    }));
+  }, []);
+
+  const removeAccount = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      accounts: prev.accounts.filter((a) => a.id !== id),
+      txns: prev.txns.filter((t) => t.accountId !== id),
+    }));
+  }, []);
+
+  const updateHousehold = useCallback((patch: Partial<Household>) => {
+    setState((prev) => ({ ...prev, household: { ...prev.household, ...patch } }));
+  }, []);
+
+  const addMember = useCallback((name: string) => {
+    setState((prev) => {
+      const members: Member[] = [...prev.household.members, { id: uid('mem'), name, share: 0 }];
+      const even = 1 / members.length;
+      return {
+        ...prev,
+        household: { ...prev.household, members: members.map((m) => ({ ...m, share: Number(even.toFixed(2)) })) },
+      };
+    });
+  }, []);
+
+  const removeMember = useCallback((id: string) => {
+    setState((prev) => {
+      const members = prev.household.members.filter((m) => m.id !== id);
+      const even = members.length ? 1 / members.length : 0;
+      return {
+        ...prev,
+        household: { ...prev.household, members: members.map((m) => ({ ...m, share: Number(even.toFixed(2)) })) },
+      };
+    });
+  }, []);
+
+  const eraseAll = useCallback(() => {
+    setState((prev) => ({
+      ...createSeedState({
+        name: prev.settings.name,
+        country: prev.settings.country,
+        currency: prev.settings.currency,
+        sample: false,
+      }),
+      settings: { ...prev.settings, onboarded: true },
+      budgets: [],
+      goals: [],
+    }));
+  }, []);
+
+  const value = useMemo<StoreValue>(
+    () => ({
+      state,
+      ready,
+      lang,
+      dir: lang === 'ar' ? 'rtl' : 'ltr',
+      isRTL: lang === 'ar',
+      t,
+      toast,
+      money,
+      num,
+      actions: {
+        completeOnboarding,
+        setLang,
+        setCountry,
+        setBaseCurrency,
+        updateSettings,
+        setAvatar,
+        addTxn,
+        removeTxn,
+        upsertBudget,
+        removeBudget,
+        addGoal,
+        contributeToGoal,
+        removeGoal,
+        addAccount,
+        removeAccount,
+        updateHousehold,
+        addMember,
+        removeMember,
+        eraseAll,
+        showToast,
+        dismissToast,
+      },
+    }),
+    [
+      state, ready, lang, t, toast, money, num,
+      completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar,
+      addTxn, removeTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
+      addAccount, removeAccount, updateHousehold, addMember, removeMember, eraseAll,
+      showToast, dismissToast,
+    ]
+  );
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+export function useStore(): StoreValue {
+  const ctx = useContext(StoreContext);
+  if (!ctx) throw new Error('useStore must be used inside StoreProvider');
+  return ctx;
+}
+
+export { toBase };
