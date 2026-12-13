@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { parseReceiptText } from './receipt';
 
 /**
  * On-device OCR, two engines, no network and no key.
@@ -13,6 +14,9 @@ import { Platform } from 'react-native';
  * Both are native code and only exist in an installed Android build; in Expo Go
  * and in the browser this reports itself as unavailable and the screen asks the
  * user to type the total.
+ *
+ * A failure here is never silent: every engine reports why it gave nothing back,
+ * so the screen can say which part broke instead of a generic "could not read".
  */
 
 export type OcrEngine = 'mlkit' | 'tesseract';
@@ -22,9 +26,20 @@ export interface OcrAttempt {
   text: string;
 }
 
-export type OcrOutcome =
-  | { ok: true; attempts: OcrAttempt[] }
-  | { ok: false; reason: 'unavailable' | 'failed' };
+/** Why no text came back, in the order the screen should prefer to explain it. */
+export type OcrFailure = 'unavailable' | 'model' | 'image' | 'timeout' | 'no-text' | 'failed';
+
+export interface OcrProblem {
+  reason: OcrFailure;
+  /** The engine's own words, kept verbatim so it can be shown and copied. */
+  detail: string;
+  engine: OcrEngine | null;
+}
+
+export type OcrOutcome = { ok: true; attempts: OcrAttempt[] } | ({ ok: false } & OcrProblem);
+
+const MLKIT_TIMEOUT_MS = 20000;
+const TESSERACT_TIMEOUT_MS = 45000;
 
 // Metro needs static require calls, and each one is wrapped so a module that is
 // missing (or a platform where it cannot load) just means "not available".
@@ -51,46 +66,112 @@ export function ocrAvailable(): boolean {
   return Boolean(mlkit || tesseract);
 }
 
-async function readWithMlKit(uri: string): Promise<OcrAttempt | null> {
-  const module = loadMlKit();
-  if (!module) return null;
+interface EngineRead {
+  text: string | null;
+  error: string | null;
+}
+
+function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`)), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
+function messageOf(error: unknown): string {
+  if (!error) return '';
+  if (typeof error === 'string') return error;
+  const candidate = error as { message?: unknown; code?: unknown };
+  const parts = [candidate.code, candidate.message].filter((part) => typeof part === 'string' && part.length > 0);
+  if (parts.length) return parts.join(': ');
   try {
-    if (typeof module.isSupported === 'function' && !module.isSupported()) return null;
-    const result = await module.recognizeText(uri);
-    const text = typeof result?.text === 'string' ? result.text.trim() : '';
-    return text ? { engine: 'mlkit', text } : null;
+    return JSON.stringify(error);
   } catch {
-    return null;
+    return String(error);
   }
 }
 
-async function readWithTesseract(uri: string): Promise<OcrAttempt | null> {
-  const module = loadTesseract();
-  if (!module) return null;
+async function readWithMlKit(uri: string): Promise<EngineRead> {
+  const module = loadMlKit();
+  if (!module) return { text: null, error: 'ML Kit module not loaded' };
   try {
-    const text = await module.recognize(uri, 'ara+eng');
-    const clean = typeof text === 'string' ? text.trim() : '';
-    return clean ? { engine: 'tesseract', text: clean } : null;
-  } catch {
-    return null;
+    if (typeof module.isSupported === 'function' && !module.isSupported()) {
+      return { text: null, error: 'ML Kit reports the device as unsupported' };
+    }
+    const result: any = await withTimeout<any>(module.recognizeText(uri), MLKIT_TIMEOUT_MS, 'ML Kit');
+    const text = typeof result?.text === 'string' ? result.text.trim() : '';
+    return { text: text || null, error: null };
+  } catch (error) {
+    return { text: null, error: `ML Kit: ${messageOf(error)}` };
   }
+}
+
+async function readWithTesseract(uri: string): Promise<EngineRead> {
+  const module = loadTesseract();
+  if (!module) return { text: null, error: 'Tesseract module not loaded' };
+  try {
+    const raw = await withTimeout(module.recognize(uri, 'ara+eng'), TESSERACT_TIMEOUT_MS, 'Tesseract');
+    const text = typeof raw === 'string' ? raw.trim() : '';
+    return { text: text || null, error: null };
+  } catch (error) {
+    return { text: null, error: `Tesseract: ${messageOf(error)}` };
+  }
+}
+
+/** Maps an engine's error text onto the reason the screen explains. */
+function classify(detail: string): OcrFailure {
+  const text = detail.toLowerCase();
+  if (text.includes('timed out')) return 'timeout';
+  if (text.includes('traineddata') || text.includes('could not start')) return 'model';
+  if (text.includes('could not read the image') || text.includes('could not decode') || text.includes('image')) return 'image';
+  return 'failed';
 }
 
 /** Runs ML Kit first, then Tesseract, and hands back whatever text came out. */
 export async function readReceiptText(uri: string): Promise<OcrOutcome> {
-  if (!ocrAvailable()) return { ok: false, reason: 'unavailable' };
+  if (!ocrAvailable()) {
+    return {
+      ok: false,
+      reason: 'unavailable',
+      engine: null,
+      detail: 'No OCR module in this build',
+    };
+  }
+
   const attempts: OcrAttempt[] = [];
   const mlkit = await readWithMlKit(uri);
-  if (mlkit) attempts.push(mlkit);
-  // Tesseract only runs when ML Kit gave nothing, or gave something with no
-  // digits in it (which is what a failed read of an Arabic receipt looks like).
-  const needsFallback = !mlkit || !/\d/.test(mlkit.text);
+  if (mlkit.text) attempts.push({ engine: 'mlkit', text: mlkit.text });
+
+  // ML Kit only has a Latin model, so on an Arabic receipt it returns noise that
+  // still contains the prices as digits. Judging the fallback on digits alone let
+  // that noise through and the total was never found. Judge it on the thing we
+  // actually need: a total in the text.
+  const mlkitTotal = mlkit.text ? parseReceiptText(mlkit.text).total : null;
+  const needsFallback = !mlkit.text || mlkitTotal === null;
+  let tesseract: EngineRead = { text: null, error: null };
   if (needsFallback) {
-    const tesseract = await readWithTesseract(uri);
-    if (tesseract) attempts.push(tesseract);
+    tesseract = await readWithTesseract(uri);
+    if (tesseract.text) attempts.push({ engine: 'tesseract', text: tesseract.text });
   }
-  if (!attempts.length) return { ok: false, reason: 'failed' };
-  return { ok: true, attempts };
+
+  if (attempts.length) return { ok: true, attempts };
+
+  const details = [mlkit.error, tesseract.error].filter((entry): entry is string => Boolean(entry));
+  const detail = details.join(' | ') || 'Both engines returned empty text';
+  const engine: OcrEngine | null = tesseract.error ? 'tesseract' : mlkit.error ? 'mlkit' : null;
+  // Two engines that ran cleanly and simply saw no text is a different problem
+  // from an engine that threw, and the screen words it differently.
+  const reason: OcrFailure = details.length ? classify(detail) : 'no-text';
+  return { ok: false, reason, engine, detail };
 }
 
 declare function require(name: string): any;
