@@ -11,6 +11,7 @@ import {readReceiptAmount,normalizeDigits} from '../lib/receipt';
 import {INCOME_CATEGORIES,SPEND_CATEGORIES} from '../lib/categories';
 import {allowNotices} from '../lib/localNotices';
 import { convert } from '../lib/money';
+import { DateField } from '../components/DateField';
 export function Recurring({nav}:{nav:Nav}){
  const {state,t,money,actions}=useStore(); const layout=useLayout(); const today=isoDate(new Date());
  const [editing,setEditing]=useState<RecurringRule|null>(null),[price,setPrice]=useState(''),[remError,setRemError]=useState(false),[confirm,setConfirm]=useState<{rule:RecurringRule;action:'skip'|'remove'}>();
@@ -21,7 +22,7 @@ export function Recurring({nav}:{nav:Nav}){
  return <Screen><Header title={t('rulesTitle')} subtitle={t('rulesHelp')} onBack={nav.back} large/><Button icon="plus" label={t('ruleAdd')} onPress={()=>start()} />
  <View style={{gap:spacing.md,marginTop:spacing.md}}>{!state.recurring.length?<EmptyState icon="calendar-clock" title={t('rulesEmpty')}/>:state.recurring.map(r=>{const due=occurrence(r.anchor,r.frequency,r.nextIndex);return <Card key={r.id} style={{gap:spacing.sm}}><Text weight="bold" size={17} align={layout.textAlign}>{r.title} · {money(r.amount,r.currency)}</Text><Text size={13} color={due<=today?colors.warn:colors.muted}>{t('ruleDue')} · {due} · {t(`rule_${r.frequency}`)}</Text>{row(<><Chip label={t('edit')} onPress={()=>start(r)}/>{due<=today?<><Chip label={t('rulePost')} onPress={()=>actions.resolveRule(r.id,r.nextIndex,true)}/><Chip label={t('skip')} onPress={()=>setConfirm({rule:r,action:'skip'})}/></>:null}</>)}</Card>;})}</View>
  {editing?<Sheet visible title={editing.id?t('edit'):t('ruleAdd')} onClose={()=>setEditing(null)} footer={<Button label={t('save')} disabled={!valid} onPress={()=>{if(!valid||!amount)return;actions.saveRule({...editing,amount,title:editing.title.trim()},editing.id||undefined);setEditing(null);}}/>}>
- <View style={{gap:spacing.sm}}><Field label={t('ruleName')} value={editing.title} maxLength={80} onChangeText={v=>patch({title:v})}/><Field label={t('amount')} keyboardType="decimal-pad" value={price} onChangeText={setPrice}/><Field label={t('ruleStart')} placeholder="YYYY-MM-DD" value={editing.anchor} onChangeText={v=>patch({anchor:normalizeDigits(v.trim())})}/>
+ <View style={{gap:spacing.sm}}><Field label={t('ruleName')} value={editing.title} maxLength={80} onChangeText={v=>patch({title:v})}/><Field label={t('amount')} keyboardType="decimal-pad" value={price} onChangeText={setPrice}/><DateField label={t('ruleStart')} value={editing.anchor} onChange={v=>patch({anchor:v})}/>
  {row((['weekly','monthly','yearly'] as Frequency[]).map(f=><Chip key={f} label={t(`rule_${f}`)} active={editing.frequency===f} onPress={()=>patch({frequency:f})}/>))}
  {row((['expense','income'] as const).map(k=><Chip key={k} label={t(k)} active={editing.kind===k} onPress={()=>patch({kind:k,category:k==='income'?'unsortedIncome':'bills'})}/>))}
  <Text weight="semibold">{t('category')}</Text>{row((editing.kind==='income'?INCOME_CATEGORIES:SPEND_CATEGORIES).map(c=><Chip key={c.id} label={t(`cat.${c.id}`)} active={editing.category===c.id} onPress={()=>patch({category:c.id})}/>))}

@@ -10,6 +10,8 @@ import { CURRENCIES, parseAmount, type CurrencyCode } from '../lib/money';
 import type { Capture, Txn } from '../types';
 import type { Nav } from '../nav';
 import { convert } from '../lib/money';
+import { DateField } from '../components/DateField';
+import { isoDate } from '../lib/dates';
 
 export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: Nav; capture?: Capture; savedTxn?: Txn; focusAmount?: boolean }) {
   const { state, t, lang, actions } = useStore();
@@ -24,6 +26,7 @@ export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: N
   const [accountId, setAccountId] = useState(savedTxn?.accountId ?? (capture ? (matches.length === 1 ? matches[0].id : '') : state.accounts[0]?.id ?? ''));
   const [note, setNote] = useState(savedTxn?.note ?? capture?.source ?? '');
   const [merchant, setMerchant] = useState(original?.merchant ?? '');
+  const [date, setDate] = useState(savedTxn?.date ?? (capture ? isoDate(new Date(capture.postedAt)) : isoDate(new Date())));
   const [outside, setOutside] = useState(Boolean(savedTxn?.pot));
   const [pot, setPot] = useState(savedTxn?.pot ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -56,6 +59,7 @@ export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: N
     const input = {
       amount,
       currency: entryCurrency ?? state.settings.currency,
+      date,
       kind,
       category: kind === 'withdrawal' ? 'other' as const : category,
       accountId: account.id,
@@ -241,6 +245,8 @@ export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: N
             })}
           </View>
         </View>
+
+        <DateField label={t('txnDate')} value={date} onChange={setDate} />
 
         {isReview ? (
           <Card style={{ gap: spacing.sm }}>

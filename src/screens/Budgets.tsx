@@ -30,6 +30,7 @@ export function Budgets({ nav }: { nav: Nav }) {
   const [category, setCategory] = useState<CategoryId>('food');
   const [amountText, setAmountText] = useState('');
   const [threshold, setThreshold] = useState(state.settings.alertAt);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   const month = monthKey(new Date());
   const usage = useMemo(() => budgetUsage(state, month), [state, month]);
@@ -162,7 +163,22 @@ export function Budgets({ nav }: { nav: Nav }) {
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
         title={editing ? t('editBudget') : t('addBudget')}
-        footer={<Button label={t('save')} onPress={submit} />}
+        footer={
+          <View style={{ gap: spacing.sm }}>
+            <Button label={t('save')} onPress={submit} />
+            {editing ? (
+              <Button
+                variant="ghost"
+                icon="trash-can-outline"
+                label={t('budgetDelete')}
+                onPress={() => {
+                  setConfirmDelete(editing);
+                  setSheetOpen(false);
+                }}
+              />
+            ) : null}
+          </View>
+        }
       >
         <View style={{ gap: spacing.lg }}>
           <View style={{ gap: spacing.sm }}>
@@ -227,6 +243,31 @@ export function Budgets({ nav }: { nav: Nav }) {
             />
           ) : null}
         </View>
+      </Sheet>
+      <Sheet
+        visible={confirmDelete !== null}
+        onClose={() => setConfirmDelete(null)}
+        title={t('budgetDeleteTitle')}
+        footer={
+          <View style={{ gap: spacing.sm }}>
+            <Button
+              variant="danger"
+              icon="trash-can-outline"
+              label={t('budgetDeleteConfirm')}
+              onPress={() => {
+                if (confirmDelete) actions.removeBudget(confirmDelete);
+                setConfirmDelete(null);
+                setEditing(null);
+                actions.showToast({ tone: 'info', title: t('budgetDelete'), body: t('budgetDeleteBody') });
+              }}
+            />
+            <Button variant="ghost" label={t('cancel')} onPress={() => setConfirmDelete(null)} />
+          </View>
+        }
+      >
+        <Text size={13} color={colors.inkSoft} align={layout.textAlign}>
+          {t('budgetDeleteBody')}
+        </Text>
       </Sheet>
     </Screen>
   );

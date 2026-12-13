@@ -8,6 +8,7 @@ import {CATEGORIES} from '../lib/categories';
 import {fromISO,isoDate} from '../lib/dates';
 import {normalizeDigits} from '../lib/receipt';
 import type {Nav} from '../nav';
+import { DateField } from '../components/DateField';
 const empty={text:'',category:'',account:'',kind:'',from:'',to:'',pot:''};
 function dateOK(s:string){return !s||(/^\d{4}-\d{2}-\d{2}$/.test(s)&&isoDate(fromISO(s))===s);}
 export function Transactions({nav}:{nav:Nav}){
@@ -21,5 +22,5 @@ export function Transactions({nav}:{nav:Nav}){
  {!ok?<Text color={colors.danger}>{t('ledgerDateError')}</Text>:!rows.length?<EmptyState icon="magnify" title={t('ledgerEmpty')}/>:<Card style={{gap:spacing.md}}>{rows.slice(0,limit).map(x=><Pressable key={x.id} accessibilityRole="button" onPress={()=>nav.go('edit-txn',x.id)} style={{flexDirection:layout.row,gap:spacing.md,alignItems:'center',paddingVertical:5}}><View style={{flex:1}}><Text weight="semibold" align={layout.textAlign}>{x.merchant||x.note||t(`cat.${x.category}`)}</Text><Text size={11} color={colors.muted} align={layout.textAlign}>{x.date} · {x.pot||t('txnPersonal')}</Text></View><Text weight="semibold" color={x.kind==='income'?colors.positive:colors.ink}>{x.kind==='income'?'+':'−'}{money(x.amount,x.currency)}</Text></Pressable>)}</Card>}{rows.length>limit?<Button style={{marginTop:spacing.md}} variant="soft" label={t('ledgerMore')} onPress={()=>setLimit(limit+50)}/>:null}
  <Sheet title={t('ledgerFilters')} visible={open} onClose={()=>setOpen(false)} footer={<Button label={t('done')} disabled={!ok} onPress={()=>setOpen(false)}/>}>
  {chips('kind',t('ledgerKind'),(['expense','income','withdrawal'] as const).map(id=>({id,label:t(id)})))}{chips('account',t('account'),state.accounts.map(a=>({id:a.id,label:a.name})))}{chips('pot',t('txnPot'),[{id:'personal',label:t('txnPersonal')},...pots.map(p=>({id:`pot:${p}`,label:p}))])}{chips('category',t('category'),CATEGORIES.map(a=>({id:a.id,label:t(`cat.${a.id}`)})))}
- <Field label={t('ledgerFrom')} placeholder="YYYY-MM-DD" value={f.from} onChangeText={v=>set('from',normalizeDigits(v.trim()))}/><Field label={t('ledgerTo')} placeholder="YYYY-MM-DD" value={f.to} onChangeText={v=>set('to',normalizeDigits(v.trim()))}/>{!ok?<Text color={colors.danger}>{t('ledgerDateError')}</Text>:null}</Sheet></Screen>;
+ <DateField label={t('ledgerFrom')} value={f.from} onChange={v=>set('from',v)} allowEmpty/><DateField label={t('ledgerTo')} value={f.to} onChange={v=>set('to',v)} allowEmpty/>{!ok?<Text color={colors.danger}>{t('ledgerDateError')}</Text>:null}</Sheet></Screen>;
 }

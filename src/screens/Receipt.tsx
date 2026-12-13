@@ -13,6 +13,7 @@ import { SPEND_CATEGORIES, categoryColor, categoryIcon, categoryTint, type Categ
 import { CURRENCIES } from '../lib/money';
 import { fromISO, isoDate } from '../lib/dates';
 import type { Nav } from '../nav';
+import { DateField } from '../components/DateField';
 
 type Phase = 'intro' | 'camera' | 'scanning' | 'review';
 
@@ -340,7 +341,7 @@ export function Receipt({ nav }: { nav: Nav }) {
             </Text>
           </View>
           <Field label={t('receiptMerchant')} value={merchant} onChangeText={setMerchant} placeholder={t('receiptMerchantPlaceholder')} style={{height: 52, paddingVertical: 0, textAlignVertical: 'center'}} />
-          <Field label={t('receiptDate')} value={date} onChangeText={setDate} placeholder={t('receiptDatePlaceholder')} hint={!dateValid ? t('receiptDateInvalid') : undefined} style={{height: 52, paddingVertical: 0, textAlignVertical: 'center'}} />
+          <DateField label={t('receiptDate')} value={date} onChange={setDate} allowEmpty />
         </Card>
 
         <View style={{ gap: spacing.sm }}>
