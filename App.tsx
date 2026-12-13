@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { BackHandler, Image, Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { AppState, BackHandler, Image, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -66,7 +66,7 @@ function Splash() {
 }
 
 function Root() {
-  const { state, ready } = useStore();
+  const { state, ready, actions } = useStore();
   const systemScheme = useColorScheme();
   const override = state.settings.theme ?? 'system';
   const scheme = override === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : override;
@@ -74,7 +74,9 @@ function Root() {
   if (scheme !== undefined) setScheme(scheme);
   const [stack, setStack] = useState<Route[]>(['home']);
 
-  const go = useCallback((route: Route) => {
+  const [captureId, setCaptureId] = useState<string>();
+  const go = useCallback((route: Route, id?: string) => {
+    if (route === 'capture-review') setCaptureId(id);
     setStack((prev) => [...prev, route]);
   }, []);
   const back = useCallback(() => {
@@ -94,6 +96,18 @@ function Root() {
     });
     return () => subscription.remove();
   }, [stack.length, back]);
+
+  // Pull anything the notification listener stored while the app was closed or in
+  // the background, as soon as the app comes back to the front.
+  const { syncCaptures } = actions;
+  useEffect(() => {
+    if (!ready || Platform.OS !== 'android') return;
+    syncCaptures();
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') syncCaptures();
+    });
+    return () => subscription.remove();
+  }, [ready, syncCaptures]);
 
   if (!ready) return <Splash />;
   if (!state.settings.onboarded) {
@@ -116,6 +130,10 @@ function Root() {
         return <Budgets nav={nav} />;
       case 'settings':
         return <Settings nav={nav} />;
+      case 'capture-review': {
+        const capture = state.captures.find((item) => item.id === captureId);
+        return capture ? <AddTransaction key={capture.id} nav={nav} capture={capture} /> : <Capture nav={nav} />;
+      }
       case 'add':
         return <AddTransaction nav={nav} />;
       case 'voice':

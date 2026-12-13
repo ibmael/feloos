@@ -30,7 +30,8 @@
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "allowBackup": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -63,6 +64,7 @@
           }
         }
       ],
+      "./plugins/withNotificationCapture",
       "./plugins/withTessdata",
       "./plugins/withResConfigs",
       [
@@ -82,6 +84,7 @@
       "expo-splash-screen"
     ],
     "extra": {
+      "bankSms": false,
       "eas": {
         "projectId": "ac2e5eea-87f9-4955-bd75-8dbad5242619"
       }

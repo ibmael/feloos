@@ -81,6 +81,28 @@ export interface Settings {
   theme?: 'system' | 'light' | 'dark';
 }
 
+/** A purchase read from a phone notification, waiting for the user to confirm it. */
+export interface Capture {
+  channel: 'sms' | 'notification';
+  id: string;
+  amount: number;
+  currency: CurrencyCode;
+  kind: 'expense' | 'income';
+  merchant: string | null;
+  category: CategoryId;
+  card: string | null;
+  source: string;
+  postedAt: number;
+}
+
+export interface CaptureSignature {
+  id: string;
+  channel: Capture['channel'];
+  matchKey: string;
+  postedAt: number;
+  paired: boolean;
+}
+
 export interface AppState {
   version: 1;
   settings: Settings;
@@ -91,4 +113,8 @@ export interface AppState {
   household: Household;
   /** Budget alert keys already shown, so a warning fires once per period. */
   alertsSeen: string[];
+  /** Purchases picked up from notifications, waiting to be confirmed. */
+  captures: Capture[];
+  captureSeen: string[];
+  captureSignatures: CaptureSignature[];
 }

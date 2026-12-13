@@ -14,6 +14,7 @@ import { makeT, type Lang, type T, type TKey } from './i18n';
 import type {
   Account,
   AppState,
+  Capture,
   Budget,
   Goal,
   Household,
@@ -23,10 +24,12 @@ import type {
   TxnKind,
   TxnSource,
 } from './types';
-import type { CategoryId } from './lib/categories';
+import { detectCategory, type CategoryId } from './lib/categories';
 import { currencyForCountry, formatMoney, formatNumber, type CountryCode, type CurrencyCode } from './lib/money';
+import { matchNewDraft } from './lib/captureDedup';
 import { isoDate, monthKey } from './lib/dates';
 import { budgetUsage, toBase } from './lib/selectors';
+import { acknowledgePayments, clearPayments, peekPayments, captureAvailable, captureEnabled, openCaptureSettings } from 'notification-capture';
 
 const STORAGE_KEY = 'feloos.state.v1';
 
@@ -79,6 +82,11 @@ interface StoreValue {
     updateHousehold: (patch: Partial<Household>) => void;
     addMember: (name: string) => void;
     removeMember: (id: string) => void;
+    syncCaptures: () => void;
+    acceptCapture: (id: string, input: NewTxnInput) => void;
+    ignoreCapture: (id: string) => void;
+    captureStatus: () => { available: boolean; enabled: boolean };
+    openCaptureSettings: () => void;
     eraseAll: () => void;
     showToast: (toast: Toast) => void;
     dismissToast: () => void;
@@ -118,7 +126,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         if (!cancelled && raw) {
           const parsed = JSON.parse(raw) as AppState;
-          if (parsed && parsed.version === 1 && parsed.settings) setState(parsed);
+          if (parsed && parsed.version === 1 && parsed.settings) {
+            const base = initialState();
+            setState({
+              ...base,
+              ...parsed,
+              settings: { ...base.settings, ...parsed.settings },
+              captures: Array.isArray(parsed.captures) ? parsed.captures.filter((item) => /^[a-f0-9]{64}$/.test(item?.id)) : [],
+              captureSeen: Array.isArray(parsed.captureSeen) ? parsed.captureSeen : [],
+              captureSignatures: Array.isArray(parsed.captureSignatures) ? parsed.captureSignatures : [],
+              alertsSeen: Array.isArray(parsed.alertsSeen) ? parsed.alertsSeen : [],
+            });
+          }
         }
       } catch {
         // A corrupt payload falls back to the starter state.
@@ -135,7 +154,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+        .then(() => { if (state.captureSeen.length) acknowledgePayments(state.captureSeen); })
+        .catch(() => undefined);
     }, 200);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -383,7 +404,70 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const syncCaptures = useCallback(() => {
+    const incoming = peekPayments();
+    if (!incoming.length) return;
+    setState((prev) => {
+      const seen = new Set([...prev.captureSeen, ...prev.captures.map((item) => item.id)]);
+      const next: Capture[] = [];
+      let captureSignatures = prev.captureSignatures.filter((item) => Date.now() - item.postedAt < 24 * 60 * 60_000);
+      const addedIds: string[] = [];
+      for (const draft of incoming) {
+        if (seen.has(draft.id)) continue;
+        seen.add(draft.id);
+        addedIds.push(draft.id);
+        const match = matchNewDraft(draft, captureSignatures);
+        captureSignatures = match.recent;
+        if (match.duplicate) continue;
+        next.push({ ...draft, category: draft.kind === 'income' ? 'salary' : detectCategory(draft.merchant ?? '') ?? 'other' });
+      }
+      if (!addedIds.length) return prev;
+      return {
+        ...prev,
+        captures: [...next.reverse(), ...prev.captures].slice(0, 200),
+        captureSeen: [...prev.captureSeen, ...addedIds].slice(-1000),
+        captureSignatures,
+      };
+    });
+  }, []);
+
+  const acceptCapture = useCallback((id: string, input: NewTxnInput) => {
+    const txnId = uid('txn');
+    const createdAt = Date.now();
+    setState((prev) => {
+      const capture = prev.captures.find((item) => item.id === id);
+      const account = prev.accounts.find((entry) => entry.id === input.accountId);
+      if (!capture || !account || !input.currency || !Number.isFinite(input.amount) || input.amount <= 0) return prev;
+      const txn: Txn = {
+        id: txnId,
+        amount: input.amount,
+        currency: input.currency,
+        kind: input.kind ?? capture.kind,
+        category: input.category,
+        accountId: account.id,
+        note: input.note ?? '',
+        merchant: input.merchant?.trim() || undefined,
+        date: isoDate(new Date(capture.postedAt)),
+        createdAt,
+        source: capture.channel,
+        household: false,
+      };
+      return { ...prev, txns: [txn, ...prev.txns], captures: prev.captures.filter((item) => item.id !== id) };
+    });
+  }, []);
+
+  const ignoreCapture = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, captures: prev.captures.filter((item) => item.id !== id) }));
+  }, []);
+
+  const captureStatus = useCallback(() => ({ available: captureAvailable(), enabled: captureEnabled() }), []);
+
+  const openCaptureSettingsAction = useCallback(() => {
+    openCaptureSettings();
+  }, []);
+
   const eraseAll = useCallback(() => {
+    clearPayments();
     setState((prev) => ({
       ...createSeedState({
         name: prev.settings.name,
@@ -408,6 +492,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       money,
       num,
       actions: {
+        syncCaptures,
+        acceptCapture,
+        ignoreCapture,
+        captureStatus,
+        openCaptureSettings: openCaptureSettingsAction,
         completeOnboarding,
         setLang,
         setCountry,
@@ -437,7 +526,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar, setTheme,
       addTxn, removeTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
       addAccount, removeAccount, updateHousehold, addMember, removeMember, eraseAll,
-      showToast, dismissToast,
+      showToast, dismissToast, syncCaptures, acceptCapture, ignoreCapture, captureStatus, openCaptureSettingsAction,
     ]
   );
 
