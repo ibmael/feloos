@@ -48,7 +48,7 @@ import type { Nav, Route } from './src/nav';
 const TAB_ROUTES: TabId[] = ['home', 'reports', 'budgets', 'settings'];
 
 /** How long the launch screen holds after the lock is passed. */
-const SPLASH_MS = 4000;
+const SPLASH_MS = 2500;
 /** Coming back from another activity sooner than this is still the same sitting. */
 const LOCK_GRACE_MS = 30_000;
 
