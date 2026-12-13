@@ -6,7 +6,7 @@ import {MAX_BACKUP,parseBackup} from './backup';
 export async function exportFile(name:string,data:string,mime:string){
  if(Platform.OS==='web'){const url=URL.createObjectURL(new Blob([data],{type:mime}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);return;}
  if(!(await Share.isAvailableAsync()))throw new Error('No share sheet');
- const file=new File(Paths.cache,name);file.create({overwrite:true});file.write(data);try{await Share.shareAsync(file.uri,{mimeType:mime});}finally{setTimeout(()=>{try{file.delete();}catch{}},60_000);}
+ const file=new File(Paths.cache,`${Date.now()}-${name}`);file.create({overwrite:true});file.write(data);try{await Share.shareAsync(file.uri,{mimeType:mime});}finally{setTimeout(()=>{try{file.delete();}catch{}},60_000);}
 }
 export async function pickBackup(){
  const result=await Picker.getDocumentAsync({type:['application/json','application/octet-stream','text/plain'],copyToCacheDirectory:true});

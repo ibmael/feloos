@@ -29,7 +29,8 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "allowBackup": false
     },
@@ -81,7 +82,11 @@
           "speechRecognitionPermission": "Feloos uses speech recognition to turn what you say into a transaction on this phone."
         }
       ],
-      "expo-splash-screen"
+      "expo-splash-screen",
+      "expo-sharing",
+      "expo-local-authentication",
+      "expo-notifications",
+      "expo-document-picker"
     ],
     "extra": {
       "bankSms": false,

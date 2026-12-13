@@ -17,7 +17,7 @@ const state=z.object({
  alertsSeen:arr(text),captures:arr(capture),captureSeen:arr(id),captureSignatures:arr(z.object({id,channel:z.enum(['sms','notification']),matchKey:text,postedAt:timestamp,paired:z.boolean()})),
 });
 const envelope=z.object({format:z.literal('feloos-backup'),schema:z.literal(1),exportedAt:z.string(),state});
-export const MAX_BACKUP=12_000_000;
+export const MAX_BACKUP=24_000_000;
 export function makeBackup(s:AppState){return JSON.stringify({format:'feloos-backup',schema:1,exportedAt:new Date().toISOString(),state:s});}
 export function parseBackup(raw:string):AppState|null{if(raw.length>MAX_BACKUP)return null;try{const val=envelope.safeParse(JSON.parse(raw));if(!val.success)return null;const s=val.data.state;for(const list of [s.accounts,s.txns,s.budgets,s.goals,s.recurring,s.supplyItems,s.supplyEvents,s.captures,s.household.members])if(new Set(list.map(x=>x.id)).size!==list.length)return null;return s;}catch{return null;}}
 const csvCell=(v:unknown)=>{const s=String(v??'');return '"'+(typeof v==='string'&&/^[\s\u200e\u200f]*[=+\-@\t\r\n]/.test(s)?"'"+s:s).replace(/"/g,'""')+'"';};

@@ -1,3 +1,5 @@
+import {allowNotices} from '../lib/localNotices';
+import {normalizeDigits} from '../lib/receipt';
 import { lockSupported, verifyDevice } from '../lib/appLock';
 import type {AppState} from '../types';
 import {makeBackup,makeCsv} from '../lib/backup';
@@ -6,7 +8,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import { Avatar, Button, Card, CountryBadge, Header, Screen, Sheet, Text, useLayout, type IconName } from '../components/ui';
+import { Avatar, Button, Card, Field, CountryBadge, Header, Screen, Sheet, Text, useLayout, type IconName } from '../components/ui';
 import { pickAvatar } from '../lib/avatar';
 import { useStore } from '../store';
 import { CURRENCIES, COUNTRIES, CURRENCY_CODES, type CountryCode, type CurrencyCode } from '../lib/money';
@@ -21,6 +23,10 @@ export function Settings({ nav }: { nav: Nav }) {
   const [exportSheet, setExportSheet] = useState(false);
   const [pendingBackup,setPendingBackup]=useState<AppState>();
   const [fileIssue,setFileIssue]=useState(false);
+  const [dailyOpen,setDailyOpen]=useState(false);
+  const [dailyTime,setDailyTime]=useState('20:00');
+  const dailyValid=/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(dailyTime);
+  const noticeIssue=()=>actions.showToast({tone:'warn',title:t('noticesUnavailable')});
   const setLock = async (enabled:boolean) => {
     const result=await verifyDevice(t('lockUnlock'),t('cancel'));
     if(result==='ok'||(!enabled&&result==='unsecured')) actions.updateSettings({appLock:enabled});
@@ -196,6 +202,8 @@ export function Settings({ nav }: { nav: Nav }) {
             thumbColor={colors.white}
           />
         </View>
+        <View style={{flexDirection:layout.row,gap:spacing.md,alignItems:'center'}}><View style={{flex:1}}><Text size={14}>{t('budgetPush')}</Text><Text size={11} color={colors.muted}>{t('budgetPushHint')}</Text></View><Switch accessibilityLabel={t('budgetPush')} disabled={!settings.budgetAlerts} value={!!settings.budgetPush&&settings.budgetAlerts} onValueChange={async v=>{if(!v){actions.updateSettings({budgetPush:false});return;}if(await allowNotices())actions.updateSettings({budgetPush:true});else noticeIssue();}}/></View>
+        <Button label={`${t('dailyLogSetting')} · ${settings.dailyReminder??t('dailyLogOff')}`} icon="clock-outline" variant="soft" onPress={()=>{setDailyTime(settings.dailyReminder??'20:00');setDailyOpen(true);}}/>
         <View style={{ flexDirection: layout.row, gap: spacing.sm }}>
           {[70, 80, 90].map((value) => {
             const active = settings.alertAt === value;
@@ -302,6 +310,9 @@ export function Settings({ nav }: { nav: Nav }) {
         </View>
       </Sheet>
 
+      <Sheet visible={dailyOpen} onClose={()=>setDailyOpen(false)} title={t('dailyLogSetting')} footer={<Button label={t('save')} disabled={!dailyValid} onPress={async()=>{if(!dailyValid)return;if(await allowNotices()){actions.updateSettings({dailyReminder:dailyTime});setDailyOpen(false);}else noticeIssue();}}/>}>
+        <View style={{gap:spacing.sm}}><Field label={t('dailyLogTime')} placeholder="20:00" value={dailyTime} onChangeText={v=>setDailyTime(normalizeDigits(v.trim()))}/><Text size={12} color={colors.muted}>{t('dailyLogTiming')}</Text>{settings.dailyReminder?<Button label={t('dailyLogDisable')} variant="ghost" onPress={()=>{actions.updateSettings({dailyReminder:undefined});setDailyOpen(false);}}/>:null}</View>
+      </Sheet>
       <Sheet visible={exportSheet && !pendingBackup} onClose={() => setExportSheet(false)} title={t('exportData')}>
         <View style={{gap:spacing.sm}}><Text size={13}>{t('backupPrivate')}</Text><Button label={t('backupCsv')} onPress={()=>void exportData('csv')}/><Button label={t('backupJson')} variant="soft" onPress={()=>void exportData('json')}/><Button label={t('backupRestore')} variant="ghost" onPress={()=>void selectBackup()}/>{fileIssue?<Text color={colors.danger}>{t('backupFailed')}</Text>:null}</View>
       </Sheet>
