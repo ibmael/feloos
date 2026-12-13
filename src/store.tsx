@@ -20,6 +20,7 @@ import type {
   Household,
   Member,
   Settings,
+  RecurringRule,
   SupplyEvent,
   SupplyItem,
   Txn,
@@ -31,6 +32,7 @@ import { currencyForCountry, formatMoney, formatNumber, type CountryCode, type C
 import { mergeSupplyTransfer } from './lib/supplyTransfer';
 import { supplyStats } from './lib/supplies';
 import { matchNewDraft } from './lib/captureDedup';
+import { occurrence, validDay } from './lib/recurring';
 import { isoDate, monthKey } from './lib/dates';
 import { budgetUsage, toBase } from './lib/selectors';
 import { acknowledgePayments, clearPayments, peekPayments, captureAvailable, captureEnabled, openCaptureSettings } from 'notification-capture';
@@ -91,11 +93,15 @@ interface StoreValue {
     addSupply: (input: {name: string; unit: string; lowAt: number; target: number; initial: number}) => boolean;
     moveSupply: (input: {id: string; kind: 'buy' | 'take'; quantity: number; person: string; cost?: number; accountId?: string}) => boolean;
     importSupplies: (value: string) => number | null;
+    saveRule: (input: Omit<RecurringRule,'id'|'nextIndex'>, id?: string) => void;
+    removeRule: (id:string) => void;
+    resolveRule: (id:string, index:number, post:boolean) => void;
     syncCaptures: () => void;
     acceptCapture: (id: string, input: NewTxnInput) => void;
     ignoreCapture: (id: string) => void;
     captureStatus: () => { available: boolean; enabled: boolean };
     openCaptureSettings: () => void;
+    restoreBackup: (v:AppState)=>void;
     eraseAll: () => void;
     showToast: (toast: Toast) => void;
     dismissToast: () => void;
@@ -144,6 +150,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               captures: Array.isArray(parsed.captures) ? parsed.captures.filter((item) => /^[a-f0-9]{64}$/.test(item?.id)) : [],
               supplyItems: Array.isArray(parsed.supplyItems) ? parsed.supplyItems : [],
               supplyEvents: Array.isArray(parsed.supplyEvents) ? parsed.supplyEvents : [],
+              recurring: Array.isArray(parsed.recurring) ? parsed.recurring : [],
               captureSeen: Array.isArray(parsed.captureSeen) ? parsed.captureSeen : [],
               captureSignatures: Array.isArray(parsed.captureSignatures) ? parsed.captureSignatures : [],
               alertsSeen: Array.isArray(parsed.alertsSeen) ? parsed.alertsSeen : [],
@@ -461,6 +468,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return result.added;
   }, [state.supplyItems, state.supplyEvents]);
 
+  const saveRule = useCallback<StoreValue['actions']['saveRule']>((input,id) => {
+    if (!input.title.trim() || !validDay(input.anchor) || !Number.isFinite(input.amount) || input.amount<=0) return;
+    const ruleId=id??uid('rule');
+    setState(prev=>{
+      if(!prev.accounts.some(a=>a.id===input.accountId)) return prev;
+      const existing=prev.recurring.find(x=>x.id===ruleId);
+      const rule={...input,id:ruleId,nextIndex:existing?.anchor===input.anchor&&existing.frequency===input.frequency?existing.nextIndex:0};
+      return {...prev,recurring:[...prev.recurring.filter(x=>x.id!==ruleId),rule]};
+    });
+  },[]);
+  const removeRule=useCallback((id:string)=>setState(prev=>({...prev,recurring:prev.recurring.filter(x=>x.id!==id)})),[]);
+  const resolveRule=useCallback((id:string,index:number,post:boolean)=>{
+    const createdAt=Date.now();
+    setState(prev=>{
+      const rule=prev.recurring.find(x=>x.id===id);
+      if(!rule||rule.nextIndex!==index) return prev;
+      const due=occurrence(rule.anchor,rule.frequency,index);
+      if(due>isoDate(new Date(createdAt))|| (post&&!prev.accounts.some(a=>a.id===rule.accountId))) return prev;
+      const txn:Txn={ id:`rec-${id}-${due}`, amount:rule.amount,currency:rule.currency,kind:rule.kind,category:rule.category,accountId:rule.accountId, note:rule.title,date:due,source:'manual',createdAt };
+      return {...prev,txns:post&&!prev.txns.some(t=>t.id===txn.id)?[txn,...prev.txns]:prev.txns,recurring:prev.recurring.map(x=>x.id===id?{...x,nextIndex:index+1}:x)};
+    });
+  },[]);
+
   const syncCaptures = useCallback(() => {
     const incoming = peekPayments();
     if (!incoming.length) return;
@@ -538,6 +568,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     openCaptureSettings();
   }, []);
 
+  const restoreBackup = useCallback((backup:AppState)=>{
+    clearPayments();
+    // Device credentials and notification consent belong to this installation, not the file.
+    setState(prev=>({...backup,settings:{...backup.settings,onboarded:prev.settings.onboarded,appLock:prev.settings.appLock,budgetPush:prev.settings.budgetPush,dailyReminder:undefined},recurring:backup.recurring.map(r=>({...r,reminder:false}))}));
+  },[]);
+
   const eraseAll = useCallback(() => {
     clearPayments();
     setState((prev) => ({
@@ -567,6 +603,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         addSupply,
         moveSupply,
         importSupplies,
+        saveRule, removeRule, resolveRule,
         syncCaptures,
         acceptCapture,
         ignoreCapture,
@@ -592,6 +629,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         updateHousehold,
         addMember,
         removeMember,
+        restoreBackup,
         eraseAll,
         showToast,
         dismissToast,
@@ -601,8 +639,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state, ready, lang, t, toast, money, num,
       completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar, setTheme,
       addTxn, removeTxn, updateTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
-      addAccount, removeAccount, updateHousehold, addMember, removeMember, eraseAll,
-      showToast, dismissToast, addSupply, moveSupply, importSupplies, syncCaptures, acceptCapture, ignoreCapture, captureStatus, openCaptureSettingsAction,
+      addAccount, removeAccount, updateHousehold, addMember, removeMember, restoreBackup, eraseAll,
+      showToast, dismissToast, addSupply, moveSupply, importSupplies, saveRule, removeRule, resolveRule, syncCaptures, acceptCapture, ignoreCapture, captureStatus, openCaptureSettingsAction,
     ]
   );
 

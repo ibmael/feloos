@@ -24,6 +24,8 @@ import { Text, ToastHost } from './src/components/ui';
 import { FadeIn } from './src/components/motion';
 import { Onboarding } from './src/screens/Onboarding';
 import { Supplies } from './src/screens/Supplies';
+import { Recurring } from './src/screens/Recurring';
+import { Transactions } from './src/screens/Transactions';
 import { Home } from './src/screens/Home';
 import { Reports } from './src/screens/Reports';
 import { Budgets } from './src/screens/Budgets';
@@ -125,6 +127,8 @@ function Root() {
 
   const screen = () => {
     switch (route) {
+      case 'recurring': return <Recurring nav={nav} />;
+      case 'transactions': return <Transactions nav={nav} />;
       case 'reports':
         return <Reports nav={nav} />;
       case 'budgets':

@@ -36,6 +36,7 @@ export function createSeedState(params: {
     accounts: buildAccounts(country, currency),
     txns: [],
     budgets: [],
+    recurring: [],
     goals: [],
     household: {
       enabled: false,
