@@ -23,6 +23,7 @@ import { TabBar, type TabId } from './src/components/TabBar';
 import { Text, ToastHost } from './src/components/ui';
 import { FadeIn } from './src/components/motion';
 import { Onboarding } from './src/screens/Onboarding';
+import { Supplies } from './src/screens/Supplies';
 import { Home } from './src/screens/Home';
 import { Reports } from './src/screens/Reports';
 import { Budgets } from './src/screens/Budgets';
@@ -146,6 +147,8 @@ function Root() {
         return <Goals nav={nav} />;
       case 'accounts':
         return <Accounts nav={nav} />;
+      case 'supplies':
+        return <Supplies nav={nav} />;
       case 'household':
         return <Household nav={nav} />;
       case 'ask':
