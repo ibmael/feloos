@@ -1,6 +1,7 @@
+import {refreshQuickAddWidget} from 'quick-add-widget';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { AppState, BackHandler, Image, Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { AppState, BackHandler, Image, Linking, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -80,9 +81,18 @@ function Root() {
   if (scheme !== undefined) setScheme(scheme);
   const [stack, setStack] = useState<Route[]>(['home']);
 
+  const [widgetLaunch,setWidgetLaunch]=useState(0);
+  useEffect(()=>{if(ready&&Platform.OS==='android')refreshQuickAddWidget(state.settings.lang,override);},[ready,state.settings.lang,override,systemScheme]);
+  useEffect(()=>{
+    if(Platform.OS!=='android')return;
+    const open=(url:string|null|undefined)=>{if(url==='feloos://quick-add') {setStack(['home','add']);setWidgetLaunch(x=>x+1);}};
+    let active=true; void Linking.getInitialURL().then(url=>{if(active)open(url);}).catch(()=>{});
+    const sub=Linking.addEventListener('url',({url})=>open(url));return()=>{active=false;sub.remove();};
+  },[]);
   const [captureId, setCaptureId] = useState<string>();
   const go = useCallback((route: Route, id?: string) => {
     if (route === 'capture-review' || route === 'edit-txn') setCaptureId(id);
+    if(route==='add')setWidgetLaunch(0);
     setStack((prev) => [...prev, route]);
   }, []);
   const back = useCallback(() => {
@@ -165,7 +175,7 @@ function Root() {
         return capture ? <AddTransaction key={capture.id} nav={nav} capture={capture} /> : <Capture nav={nav} />;
       }
       case 'add':
-        return <AddTransaction nav={nav} />;
+        return <AddTransaction key={`add-${widgetLaunch}`} nav={nav} focusAmount={widgetLaunch>0} />;
       case 'voice':
         return <Voice nav={nav} />;
       case 'goals':

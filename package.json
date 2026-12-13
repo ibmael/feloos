@@ -29,6 +29,7 @@
     "expo-status-bar": "~58.0.6",
     "notification-capture": "file:modules/notification-capture",
     "puppeteer-core": "^26.1.0",
+    "quick-add-widget": "file:modules/quick-add-widget",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
