@@ -1,4 +1,4 @@
-import {Platform} from 'react-native';
+import {AppState as RNState, Platform} from 'react-native';
 import * as N from 'expo-notifications';
 import type {AppState} from '../types';
 import type {T} from '../i18n';
@@ -54,6 +54,27 @@ async function schedule(state:AppState,t:T){
  for(const row of active)if(row.identifier.startsWith(prefix)&&!desired.has(row.identifier))await N.cancelScheduledNotificationAsync(row.identifier);
  const known=new Set(active.map(r=>r.identifier));
  for(const [identifier,{title,body,trigger}] of desired)if(!known.has(identifier))await N.scheduleNotificationAsync({identifier,content:{title,body},trigger});
+}
+// One summary, never a pile: a fixed identifier means a newer capture replaces the
+// previous notice instead of stacking, and nothing is posted while he is in the app or
+// for a draft he already dismissed.
+let captureTimer:ReturnType<typeof setTimeout>|null=null;
+export function notifyCaptures(count:number,lang:'ar'|'en'){
+  if(!isNative)return;
+  if(RNState.currentState==='active')return;
+  if(captureTimer)clearTimeout(captureTimer);
+  captureTimer=setTimeout(()=>{captureTimer=null;void postCaptures(count,lang);},4000);
+}
+async function postCaptures(count:number,lang:'ar'|'en'){
+  try{
+    if(!(await N.getPermissionsAsync()).granted)return;
+    await setup();
+    const title=lang==='ar'?'اتسجلت عملية':'A payment was captured';
+    const body=count>1
+      ?(lang==='ar'?`${count} عمليات مستنية مراجعتك`:`${count} payments are waiting for review`)
+      :(lang==='ar'?'راجعها من شاشة الالتقاط التلقائي':'Review it on the Auto capture screen');
+    await N.scheduleNotificationAsync({identifier:'feloos-capture-summary',content:{title,body},trigger:{channelId:alertChannel}});
+  }catch{}
 }
 let queue=Promise.resolve();
 export function syncNotices(state:AppState,t:T){queue=queue.then(()=>schedule(state,t)).catch(()=>{});}
