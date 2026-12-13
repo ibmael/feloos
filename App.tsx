@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { AppState, BackHandler, Image, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -21,6 +21,8 @@ import { colors, setScheme, spacing, themedStyles } from './src/theme';
 import { StoreProvider, useStore } from './src/store';
 import { TabBar, type TabId } from './src/components/TabBar';
 import { Text, ToastHost } from './src/components/ui';
+import { LockScreen } from './src/components/LockScreen';
+import { lockSupported, verifyDevice } from './src/lib/appLock';
 import { FadeIn } from './src/components/motion';
 import { Onboarding } from './src/screens/Onboarding';
 import { Supplies } from './src/screens/Supplies';
@@ -69,7 +71,7 @@ function Splash() {
 }
 
 function Root() {
-  const { state, ready, actions } = useStore();
+  const { state, ready, actions, t } = useStore();
   const systemScheme = useColorScheme();
   const override = state.settings.theme ?? 'system';
   const scheme = override === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : override;
@@ -112,6 +114,22 @@ function Root() {
     return () => subscription.remove();
   }, [ready, syncCaptures]);
 
+  const lockEnabled = lockSupported && state.settings.appLock === true;
+  const [unlocked,setUnlocked]=useState(false),[lockBusy,setLockBusy]=useState(false),[lockRetry,setLockRetry]=useState(false);
+  const authBusy=useRef(false);
+  const unlock=useCallback(async()=>{
+    if(authBusy.current)return;
+    authBusy.current=true;setLockBusy(true);
+    try{const result=await verifyDevice(t('lockUnlock'),t('cancel'));
+      if(result==='ok'||result==='unsecured'){setUnlocked(true);setLockRetry(false);if(result==='unsecured')actions.updateSettings({appLock:false});}
+      else setLockRetry(true);
+    }finally{authBusy.current=false;setLockBusy(false);}
+  },[actions,t]);
+  useEffect(()=>{
+    if(!lockEnabled){setUnlocked(false);return;}
+    const sub=AppState.addEventListener('change',s=>{if(s==='background'&&!authBusy.current)setUnlocked(false);});
+    return ()=>sub.remove();
+  },[lockEnabled]);
   if (!ready) return <Splash />;
   if (!state.settings.onboarded) {
     return (
@@ -121,6 +139,7 @@ function Root() {
     );
   }
 
+  if(lockEnabled&&!unlocked)return <LockScreen unlock={()=>void unlock()} busy={lockBusy} showRetry={lockRetry}/>;
   const route = stack[stack.length - 1];
   const nav: Nav = { go, back, route };
   const isTab = TAB_ROUTES.includes(route as TabId);
