@@ -1,5 +1,5 @@
 import {AppState as NativeState, Platform} from 'react-native';
-import {syncNotices,sendBudgetNotice} from './lib/localNotices';
+import {syncNotices,sendBudgetNotice,notifyCaptures} from './lib/localNotices';
 import React, {
   createContext,
   useCallback,
@@ -570,6 +570,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       };
     });
   }, []);
+
+  // Tell him once about new drafts, and only when the app is not already in his hand.
+  const pendingDrafts = useRef<number | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const count = state.captures.length;
+    if (pendingDrafts.current === null) { pendingDrafts.current = count; return; }
+    const before = pendingDrafts.current;
+    pendingDrafts.current = count;
+    if (count > before) notifyCaptures(count, state.settings.lang);
+  }, [ready, state.captures.length, state.settings.lang]);
 
   const acceptCapture = useCallback((id: string, input: NewTxnInput) => {
     const txnId = uid('txn');
