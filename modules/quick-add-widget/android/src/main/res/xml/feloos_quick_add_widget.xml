@@ -2,4 +2,4 @@
   android:minWidth="108dp" android:minHeight="48dp" android:minResizeWidth="100dp"
   android:targetCellWidth="2" android:targetCellHeight="1" android:resizeMode="horizontal"
   android:initialLayout="@layout/feloos_quick_add" android:previewLayout="@layout/feloos_quick_add"
-  android:description="@string/feloos_widget_description" android:updatePeriodMillis="0" android:widgetCategory="home_screen" />
+  android:description="@string/feloos_widget_description" android:updatePeriodMillis="1800000" android:widgetCategory="home_screen" />
