@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/feloos_quick_root" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:gravity="center" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="5dp" android:paddingBottom="5dp"
+  android:orientation="horizontal" android:background="@drawable/feloos_widget_light">
+  <TextView android:id="@+id/feloos_quick_label" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:gravity="center" android:fontFamily="@font/cairo_bold" android:includeFontPadding="true"
+    android:textColor="#FFFFFF" android:textSize="16sp" android:maxLines="2" android:ellipsize="end"
+    android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="17sp"
+    android:autoSizeStepGranularity="1sp" android:text="@string/feloos_widget_name" />
+</LinearLayout>

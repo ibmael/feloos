@@ -44,7 +44,7 @@ export function Capture({ nav }: { nav: Nav }) {
     try {
       const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECEIVE_SMS);
       setSmsEnabled(result === PermissionsAndroid.RESULTS.GRANTED);
-      setSmsBlocked(result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN);
+      setSmsBlocked(result !== PermissionsAndroid.RESULTS.GRANTED);
     } catch {
       setSmsBlocked(true);
     }

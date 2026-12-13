@@ -307,7 +307,7 @@ export const en = {
   capturePermOn: 'Automatic capture is on.',
   captureSmsOn: 'Bank SMS capture is on.',
   captureSmsOff: 'Bank SMS capture is off.',
-  captureSmsBody: 'If you allow SMS access, Feloos checks the sender of new texts. It checks the text only for these bank senders: CIB and NBE. It ignores codes, saves only matched payment details on your phone, and never opens your inbox. You can leave this off and still use notification capture or manual entry.',
+  captureSmsBody: 'If Android allows it, Feloos reads new transaction texts from CIB, NBE, Banque Misr, QNB and AAIB and keeps only payment details for review, never codes or full texts.',
   captureSmsCta: 'Allow bank SMS',
   captureSmsSettings: 'Open app permissions',
   captureSmsBlocked: 'Android did not grant the permission. If SMS is not available in app settings, use notification capture or paste the text yourself.',
