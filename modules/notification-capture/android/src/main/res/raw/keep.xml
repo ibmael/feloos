@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chime is named from JavaScript, so the resource shrinker cannot see the
+     reference and would strip it out of the release APK. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/feloos_chime" />

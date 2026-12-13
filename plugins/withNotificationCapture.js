@@ -3,11 +3,37 @@
  * service is guarded by BIND_NOTIFICATION_LISTENER_SERVICE, so only the system
  * can bind it, and only after the user grants notification access.
  */
-const { withAndroidManifest } = require('expo/config-plugins');
+const { withAndroidManifest, withDangerousMod } = require('expo/config-plugins');
+const fs = require('fs');
+const path = require('path');
 
 const SERVICE = 'expo.modules.notificationcapture.CaptureListenerService';
 
+const KEEP = `<?xml version="1.0" encoding="utf-8"?>
+<!-- The chime is named from JavaScript, so the resource shrinker cannot see the
+     reference and would strip it out of the release APK. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/feloos_chime" />
+`;
+
+/**
+ * Keeps the notification chime in the release APK. The sound is referenced by name
+ * from JavaScript, so nothing in the compiled code points at it and resource
+ * shrinking would otherwise drop it.
+ */
+function withChimeKeepRule(config) {
+  return withDangerousMod(config, [
+    'android',
+    async (cfg) => {
+      const dir = path.join(cfg.modRequest.platformProjectRoot, 'app', 'src', 'main', 'res', 'raw');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'keep.xml'), KEEP);
+      return cfg;
+    },
+  ]);
+}
+
 module.exports = function withNotificationCapture(config) {
+  config = withChimeKeepRule(config);
   return withAndroidManifest(config, (cfg) => {
     const manifest = cfg.modResults.manifest;
     const application = manifest.application?.[0];
