@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import { Card, Chip, Field, Header, Screen, Text, useLayout } from '../components/ui';
+import { Card, Chip, Field, Header, Screen, Text, useLayout, useKeyboardHeight } from '../components/ui';
 import { useStore } from '../store';
 import { askData, type AskAnswer } from '../lib/askData';
 import type { Nav } from '../nav';
@@ -14,6 +14,7 @@ interface Turn {
 }
 
 export function Ask({ nav }: { nav: Nav }) {
+  const keyboard = useKeyboardHeight();
   const { state, t, lang, money } = useStore();
   const layout = useLayout();
   const [question, setQuestion] = useState('');
@@ -32,7 +33,7 @@ export function Ask({ nav }: { nav: Nav }) {
   return (
     <Screen scroll={false}>
       <Header title={t('askTitle')} subtitle={t('askSub')} onBack={nav.back} large />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 140, gap: spacing.md }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 140, gap: spacing.md }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {turns.length === 0 ? (
           <Card style={{ gap: spacing.md, backgroundColor: colors.primaryFaint, borderColor: colors.primaryFaint }}>
             <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
@@ -107,7 +108,7 @@ export function Ask({ nav }: { nav: Nav }) {
         ) : null}
       </ScrollView>
 
-      <View style={[styles.composer, { flexDirection: layout.row }]}>
+      <View style={[styles.composer, { flexDirection: layout.row, marginBottom: keyboard }]}>
         <View style={{ flex: 1 }}>
           <Field
             placeholder={t('askPlaceholder')}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -14,6 +14,8 @@ import {
   View,
   ViewStyle,
   useWindowDimensions,
+  Keyboard,
+  Platform,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AnimatedBar, PressScale } from './motion';
@@ -56,6 +58,24 @@ export function Text({ weight = 'regular', size = 15, color = colors.ink, align,
   );
 }
 
+/**
+ * The keyboard's height while it is open. Screens pad their scroll content by it so a
+ * focused field can always be scrolled above the keyboard, and sheets lift by it so a
+ * field inside a sheet is never clipped by it.
+ */
+export function useKeyboardHeight() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (event) => setHeight(event.endCoordinates.height));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return height;
+}
+
+/** Lets a field ask the screen it sits in to scroll it above the keyboard. */
+const FieldFocusContext = createContext<((delta: number) => void) | null>(null);
+
 export function Screen({
   children,
   scroll = true,
@@ -69,26 +89,43 @@ export function Screen({
   contentStyle?: ViewStyle;
   footer?: React.ReactNode;
 }) {
+  const keyboard = useKeyboardHeight();
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const offset = useRef(0);
+  // Bring a focused field above the keyboard: the field measures how far it overflows
+  // the visible area and the screen scrolls exactly that much, so the field, its label
+  // and the save button under it all end up on screen.
+  const ensureVisible = useCallback((delta: number) => {
+    if (!scroll) return;
+    offset.current = Math.max(0, offset.current + delta);
+    scroller.current?.scrollTo({ y: offset.current, animated: true });
+  }, [scroll]);
   const body = (
     <View style={[{ flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: padded ? spacing.lg : 0, paddingBottom: scroll ? spacing.xxxl + spacing.xxl : 0 }, contentStyle]}>
       {children}
     </View>
   );
   return (
-    <View style={styles.screen}>
-      {scroll ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingTop: spacing.sm }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {body}
-        </ScrollView>
-      ) : (
-        body
-      )}
-      {footer}
-    </View>
+    <FieldFocusContext.Provider value={scroll ? ensureVisible : null}>
+      <View style={styles.screen}>
+        {scroll ? (
+          <ScrollView
+            ref={scroller}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingTop: spacing.sm, paddingBottom: keyboard }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            scrollEventThrottle={16}
+            onScroll={(event) => { offset.current = event.nativeEvent.contentOffset.y; }}
+          >
+            {body}
+          </ScrollView>
+        ) : (
+          body
+        )}
+        {footer}
+      </View>
+    </FieldFocusContext.Provider>
   );
 }
 
@@ -412,11 +449,28 @@ export function Field({
   const minimum = Math.max(48, typeof requestedHeight === 'number' ? requestedHeight : 0,
     typeof requestedMin === 'number' ? requestedMin : 0, lineRoom + (rest.multiline ? 34 : 16));
   const { fontFamily } = type(lang, 'regular', size);
+  const nudge = useContext(FieldFocusContext);
+  const keyboard = useKeyboardHeight();
+  const box = useRef<React.ComponentRef<typeof View>>(null);
+  const { height: windowHeight } = useWindowDimensions();
+  const onFocus = (event: Parameters<NonNullable<TextInputProps['onFocus']>>[0]) => {
+    rest.onFocus?.(event);
+    // A field under the keyboard gets the screen to scroll just enough that the field,
+    // its label above it and the save button below it are all visible.
+    requestAnimationFrame(() => {
+      box.current?.measureInWindow((_x: number, y: number, _width: number, height: number) => {
+        const visibleBottom = windowHeight - keyboard - spacing.md;
+        const overflow = y + height - visibleBottom;
+        if (overflow > 0) nudge?.(overflow + spacing.xxl);
+      });
+    });
+  };
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 6 }} ref={box}>
       {label ? <Text size={13} weight="medium" color={colors.muted} align={layout.textAlign}>{label}</Text> : null}
       <TextInput
         {...rest}
+        onFocus={onFocus}
         placeholderTextColor={colors.faint}
         style={[
           styles.input, appearance,
@@ -475,11 +529,12 @@ export function Sheet({
   footer?: React.ReactNode;
 }) {
   const layout = useLayout();
+  const keyboard = useKeyboardHeight();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.sheetOverlay}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, keyboard > 0 && { marginBottom: keyboard, maxHeight: '100%' }]}>
           <View style={styles.sheetHandle} />
           {title ? (
             <View style={[styles.sheetHeader, { flexDirection: layout.row }]}>
@@ -491,7 +546,11 @@ export function Sheet({
               </Pressable>
             </View>
           ) : null}
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.lg }}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: spacing.lg }}
+            keyboardShouldPersistTaps="handled"
+          >
             {children}
           </ScrollView>
           {footer ? <View style={{ paddingTop: spacing.md }}>{footer}</View> : null}
