@@ -6,7 +6,7 @@ import { Avatar, Button, Card, CategoryBadge, Chip, EmptyState, IconButton, Prog
 import { CountUp, FadeIn } from '../components/motion';
 import { useStore } from '../store';
 import { monthKey, monthLabel, monthShort, dayLabel, monthRange, lastMonths, shortDate } from '../lib/dates';
-import { budgetUsage, dailyMoney, incomeTotal, monthBudgetTotal, spendTotal } from '../lib/selectors';
+import { budgetUsage, dailyMoney, incomeTotal, monthBudgetTotal, monthProjection, netWorth, spendTotal, upcomingBills } from '../lib/selectors';
 import { CURRENCIES } from '../lib/money';
 import { categoryIcon, categoryColor, categoryTint } from '../lib/categories';
 import type { Nav } from '../nav';
@@ -27,6 +27,9 @@ export function Home({ nav }: { nav: Nav }) {
   const focusDay = daily.series.find((day) => day.date === selectedDay) ?? daily.series[daily.series.length - 1];
   const peakDaily = Math.max(1, ...daily.series.map((day) => day.spend));
   const overAlerts = usage.filter((u) => u.ratio >= (u.budget.alertAt ?? 80) / 100);
+  const moneyOnHand = netWorth(state);
+  const projection = monthProjection(state);
+  const bills = upcomingBills(state, 3);
 
   const monthTxns = state.txns
     .filter((txn) => txn.date.startsWith(month))
@@ -68,8 +71,96 @@ export function Home({ nav }: { nav: Nav }) {
         />
       </View>
 
-      <View style={{ paddingHorizontal: spacing.lg }}>
-        <Card style={{ paddingVertical: spacing.xl }}>
+      <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+        {/* The money he has right now: the sum of the accounts, which already follows
+            every transaction and leaves pots out. */}
+        <Pressable onPress={() => nav.go('accounts')} accessibilityRole="button">
+          <Card style={{ paddingVertical: spacing.xl, backgroundColor: moneyOnHand < 0 ? colors.dangerSoft : colors.primaryFaint, borderColor: moneyOnHand < 0 ? colors.dangerSoft : colors.primaryFaint }}>
+            <Text size={13} color={colors.muted} align={layout.textAlign}>
+              {t('moneyHave')}
+            </Text>
+            <View style={[styles.amountRow, { flexDirection: 'row' }]}>
+              <Text weight="bold" size={13} color={colors.inkSoft} style={{ marginBottom: 8 }}>
+                {lang === 'ar' ? currencyMeta.symbol : currencyMeta.code}
+              </Text>
+              <CountUp
+                value={Math.abs(moneyOnHand)}
+                format={(value) => `${moneyOnHand < 0 ? '−' : ''}${num(value, 0)}`}
+                textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 44, letterSpacing: -1.2, color: moneyOnHand < 0 ? colors.danger : colors.ink }}
+              />
+            </View>
+            <Text size={12} color={colors.muted} align={layout.textAlign}>
+              {t('moneyHaveHint')}
+            </Text>
+            {moneyOnHand < 0 ? (
+              <Text size={12} color={colors.danger} align={layout.textAlign} style={{ marginTop: spacing.sm }}>
+                {t('balanceNegative')}
+              </Text>
+            ) : null}
+          </Card>
+        </Pressable>
+
+        {/* What the month ends with, clearly not the balance: it subtracts the bills
+            that are still to come out and names them, and never guesses an amount. */}
+        <Card style={{ paddingVertical: spacing.lg, gap: spacing.xs }}>
+          <Text size={13} color={colors.muted} align={layout.textAlign}>
+            {t('projectedLeft')}
+          </Text>
+          <View style={[styles.amountRow, { flexDirection: 'row' }]}>
+            <Text weight="bold" size={12} color={colors.inkSoft} style={{ marginBottom: 5 }}>
+              {lang === 'ar' ? currencyMeta.symbol : currencyMeta.code}
+            </Text>
+            <Text weight="bold" size={26} color={projection.projected < 0 ? colors.danger : colors.ink} style={{ letterSpacing: -0.6 }}>
+              {`${projection.projected < 0 ? '−' : ''}${num(Math.abs(projection.projected), 0)}`}
+            </Text>
+          </View>
+          <Text size={11} color={colors.faint} align={layout.textAlign}>
+            {t('projectedHint')}
+          </Text>
+          {projection.counted.length ? (
+            <Text size={11} color={colors.muted} align={layout.textAlign}>
+              {t('projectedCounted', { list: projection.counted.map((bill) => `${bill.rule.title} ${money(bill.amount, undefined, { bare: true })}`).join(' · ') })}
+            </Text>
+          ) : null}
+          {projection.uncounted.length ? (
+            <Text size={11} color={colors.warn} align={layout.textAlign}>
+              {t('projectedUncounted', { list: projection.uncounted.map((rule) => rule.title).join(' · ') })}
+            </Text>
+          ) : null}
+        </Card>
+
+        <Card style={{ paddingVertical: spacing.lg, gap: spacing.sm }}>
+          <Text size={13} color={colors.muted} align={layout.textAlign}>
+            {t('upcomingBills')}
+          </Text>
+          {bills.length ? (
+            bills.map((bill) => (
+              <Pressable
+                key={bill.rule.id}
+                onPress={() => nav.go('recurring')}
+                accessibilityRole="button"
+                style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm, paddingVertical: 4 }}
+              >
+                <MaterialCommunityIcons name="calendar-clock" size={16} color={colors.primary} />
+                <Text size={13} weight="medium" style={{ flex: 1 }} align={layout.textAlign}>
+                  {bill.rule.title}
+                </Text>
+                <Text size={11} color={bill.daysAway <= 2 ? colors.warn : colors.muted}>
+                  {bill.daysAway <= 0 ? t('dueToday') : bill.daysAway === 1 ? t('dueTomorrow') : t('dueInDays', { count: bill.daysAway })}
+                </Text>
+                <Text size={13} weight="semibold">
+                  {money(bill.amount, undefined, { decimals: 0 })}
+                </Text>
+              </Pressable>
+            ))
+          ) : (
+            <Text size={12} color={colors.faint} align={layout.textAlign}>
+              {t('noUpcomingBills')}
+            </Text>
+          )}
+        </Card>
+
+        <Card style={{ paddingVertical: spacing.lg }}>
           <Text size={13} color={colors.muted} align={layout.textAlign}>
             {t('expensesIn', { month: monthLabel(month, lang) })}
           </Text>
@@ -80,7 +171,7 @@ export function Home({ nav }: { nav: Nav }) {
             <CountUp
               value={spent}
               format={(value) => num(value, 0)}
-              textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 38, letterSpacing: -1, color: colors.ink }}
+              textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 28, letterSpacing: -0.8, color: colors.ink }}
             />
           </View>
           <View style={{ flexDirection: layout.row, flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.sm }}>

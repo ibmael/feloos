@@ -539,7 +539,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if(!rule||rule.nextIndex!==index) return prev;
       const due=occurrence(rule.anchor,rule.frequency,index);
       if(due>isoDate(new Date(createdAt))|| (post&&!prev.accounts.some(a=>a.id===rule.accountId))) return prev;
-      const txn:Txn={ id:`rec-${id}-${due}`, amount:rule.amount,currency:rule.currency,kind:rule.kind,category:rule.category,accountId:rule.accountId, note:rule.title,date:due,source:'manual',createdAt };
+      const txn:Txn={ id:`rec-${id}-${due}`, amount:rule.amount,currency:rule.currency,kind:rule.kind,category:rule.kind==='income'?'salary':rule.category,accountId:rule.accountId, note:rule.title,date:due,source:'manual',createdAt };
       return {...prev,txns:post&&!prev.txns.some(t=>t.id===txn.id)?[txn,...prev.txns]:prev.txns,recurring:prev.recurring.map(x=>x.id===id?{...x,nextIndex:index+1}:x)};
     });
   },[]);

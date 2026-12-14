@@ -1,7 +1,8 @@
-import type { AppState, Budget, Txn } from '../types';
+import type { AppState, Budget, RecurringRule, Txn } from '../types';
 import { convert, type CurrencyCode } from './money';
+import { occurrence } from './recurring';
 import type { CategoryId } from './categories';
-import { inRange, isoDate, monthKey, monthRange, type Range } from './dates';
+import { fromISO, inRange, isoDate, monthKey, monthRange, type Range } from './dates';
 
 export interface Amount {
   amount: number;
@@ -218,4 +219,61 @@ export function householdSpend(state: AppState, range: Range): number {
   return txnsIn(state, range)
     .filter((t) => t.kind === 'expense' && t.household)
     .reduce((sum, t) => sum + txnAmount(state, t), 0);
+}
+
+export interface UpcomingBill {
+  rule: RecurringRule;
+  due: string;
+  daysAway: number;
+  amount: number;
+}
+
+/** The next unpaid bills, soonest first, with how many days away each one is. */
+export function upcomingBills(state: AppState, limit = 3): UpcomingBill[] {
+  const today = isoDate(new Date());
+  const now = fromISO(today).getTime();
+  return state.recurring
+    .filter((rule) => rule.kind === 'expense' && rule.amount > 0)
+    .map((rule) => {
+      const due = occurrence(rule.anchor, rule.frequency, rule.nextIndex);
+      return { rule, due, daysAway: Math.round((fromISO(due).getTime() - now) / 86_400_000), amount: toBase(state, rule.amount, rule.currency) };
+    })
+    .filter((bill) => bill.due >= today)
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
+    .slice(0, limit);
+}
+
+export interface MonthProjection {
+  /** What the month ends with if the known bills land: money on hand minus them. */
+  projected: number;
+  /** Bills counted, in the display currency. */
+  counted: UpcomingBill[];
+  /** Rules with no usable amount, named so nothing is silently dropped. */
+  uncounted: RecurringRule[];
+}
+
+/**
+ * Money on hand minus every expense rule still due before this month ends. A rule with
+ * no amount is never guessed at: it is returned as uncounted so the screen can say so.
+ */
+export function monthProjection(state: AppState): MonthProjection {
+  const today = isoDate(new Date());
+  const month = monthKey(new Date());
+  const counted: UpcomingBill[] = [];
+  const uncounted: RecurringRule[] = [];
+  for (const rule of state.recurring) {
+    if (rule.kind !== 'expense') continue;
+    const due = occurrence(rule.anchor, rule.frequency, rule.nextIndex);
+    if (due < today || !due.startsWith(month)) continue;
+    if (!(rule.amount > 0)) { uncounted.push(rule); continue; }
+    counted.push({
+      rule,
+      due,
+      daysAway: Math.round((fromISO(due).getTime() - fromISO(today).getTime()) / 86_400_000),
+      amount: toBase(state, rule.amount, rule.currency),
+    });
+  }
+  counted.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
+  const projected = counted.reduce((sum, bill) => sum - bill.amount, netWorth(state));
+  return { projected, counted, uncounted };
 }

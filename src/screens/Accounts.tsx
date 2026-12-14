@@ -24,6 +24,34 @@ export function Accounts({ nav }: { nav: Nav }) {
   const [kind, setKind] = useState<AccountKind>('bank');
   const [currency, setCurrency] = useState<CurrencyCode>(state.settings.currency);
   const [opening, setOpening] = useState('');
+  const [adjust, setAdjust] = useState<string | null>(null);
+  const [adjustText, setAdjustText] = useState('');
+
+  // Recording the difference keeps the history honest: nothing is rewritten, and the
+  // balance lands exactly where he says it is.
+  const applyAdjust = () => {
+    if (!adjust) return;
+    const account = state.accounts.find((entry) => entry.id === adjust);
+    if (!account) return;
+    const typed = Number(adjustText.replace(/[^\d.-]/g, ''));
+    if (!Number.isFinite(typed)) return;
+    const current = accountBalance(state, account.id);
+    const difference = Number((typed - current).toFixed(2));
+    if (Math.abs(difference) < 0.01) {
+      setAdjust(null);
+      actions.showToast({ tone: 'info', title: t('adjustBalance'), body: t('adjustBalanceNoChange') });
+      return;
+    }
+    actions.addTxn({
+      amount: Math.abs(difference),
+      currency: account.currency,
+      kind: difference > 0 ? 'income' : 'expense',
+      category: 'other',
+      accountId: account.id,
+      note: t('adjustBalanceNote'),
+    });
+    setAdjust(null);
+  };
 
   const base = state.settings.currency;
   const total = netWorth(state);
@@ -81,6 +109,17 @@ export function Accounts({ nav }: { nav: Nav }) {
                   </Text>
 
                 </View>
+                <Pressable
+                  onPress={() => {
+                    setAdjust(account.id);
+                    setAdjustText(String(Number(balance.toFixed(2))));
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('adjustBalance')}: ${account.name}`}
+                >
+                  <MaterialCommunityIcons name="scale-balance" size={18} color={colors.primary} />
+                </Pressable>
                 {state.accounts.length > 1 ? (
                   <Pressable onPress={() => actions.removeAccount(account.id)} hitSlop={8}>
                     <MaterialCommunityIcons name="close-circle-outline" size={18} color={colors.faint} />
@@ -122,6 +161,25 @@ export function Accounts({ nav }: { nav: Nav }) {
           {t('ratesHint')}
         </Text>
       </Card>
+
+      <Sheet
+        visible={adjust !== null}
+        onClose={() => setAdjust(null)}
+        title={t('adjustBalanceTitle')}
+        footer={<Button label={t('save')} onPress={applyAdjust} />}
+      >
+        <View style={{ gap: spacing.md }}>
+          <Text size={13} color={colors.inkSoft} align={layout.textAlign}>
+            {t('adjustBalanceBody')}
+          </Text>
+          <Field
+            label={t('adjustBalanceField')}
+            keyboardType="decimal-pad"
+            value={adjustText}
+            onChangeText={setAdjustText}
+          />
+        </View>
+      </Sheet>
 
       <Sheet
         visible={sheetOpen}
