@@ -7,7 +7,7 @@ import { CountUp, FadeIn } from '../components/motion';
 import { useStore } from '../store';
 import { monthKey, monthLabel, monthShort, dayLabel, monthRange, lastMonths, shortDate } from '../lib/dates';
 import { budgetUsage, dailyMoney, incomeTotal, monthBudgetTotal, monthProjection, netWorth, spendTotal, upcomingBills } from '../lib/selectors';
-import { CURRENCIES } from '../lib/money';
+import { CURRENCIES, currencyToken } from '../lib/money';
 import { categoryIcon, categoryColor, categoryTint } from '../lib/categories';
 import type { Nav } from '../nav';
 
@@ -81,7 +81,7 @@ export function Home({ nav }: { nav: Nav }) {
             </Text>
             <View style={[styles.amountRow, { flexDirection: 'row' }]}>
               <Text weight="bold" size={13} color={colors.inkSoft} style={{ marginBottom: 8 }}>
-                {lang === 'ar' ? currencyMeta.symbol : currencyMeta.code}
+                {currencyToken(state.settings.currency, lang)}
               </Text>
               <CountUp
                 value={Math.abs(moneyOnHand)}
@@ -108,7 +108,7 @@ export function Home({ nav }: { nav: Nav }) {
           </Text>
           <View style={[styles.amountRow, { flexDirection: 'row' }]}>
             <Text weight="bold" size={12} color={colors.inkSoft} style={{ marginBottom: 5 }}>
-              {lang === 'ar' ? currencyMeta.symbol : currencyMeta.code}
+              {currencyToken(state.settings.currency, lang)}
             </Text>
             <Text weight="bold" size={26} color={projection.projected < 0 ? colors.danger : colors.ink} style={{ letterSpacing: -0.6 }}>
               {`${projection.projected < 0 ? '−' : ''}${num(Math.abs(projection.projected), 0)}`}
@@ -166,7 +166,7 @@ export function Home({ nav }: { nav: Nav }) {
           </Text>
           <View style={[styles.amountRow, { flexDirection: 'row' }]}>
             <Text weight="bold" size={13} color={colors.inkSoft} style={{ marginBottom: 6 }}>
-              {lang === 'ar' ? currencyMeta.symbol : currencyMeta.code}
+              {currencyToken(state.settings.currency, lang)}
             </Text>
             <CountUp
               value={spent}

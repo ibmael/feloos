@@ -47,6 +47,15 @@ export interface MoneyOptions {
   signed?: boolean;
 }
 
+/** First-strong isolate: keeps a currency token's own letters in order inside any
+ *  paragraph, so "ج.م" cannot be reordered by the surrounding right-to-left text. */
+const isolate = (value: string) => `\u2068${value}\u2069`;
+
+/** The currency as it is printed on its own, isolated the same way. */
+export function currencyToken(currency: CurrencyCode, lang: Lang): string {
+  return lang === 'ar' ? isolate(CURRENCIES[currency].symbol) : CURRENCIES[currency].code;
+}
+
 export function formatMoney(
   value: number,
   currency: CurrencyCode,
@@ -59,7 +68,7 @@ export function formatMoney(
   const number = `${sign}${formatNumber(value, digits)}`;
   if (bare) return number;
   const meta = CURRENCIES[currency];
-  return lang === 'ar' ? `${number} ${meta.symbol}` : `${meta.code} ${number}`;
+  return lang === 'ar' ? `${number} ${isolate(meta.symbol)}` : `${meta.code} ${number}`;
 }
 
 /** Convert between any two supported currencies through EUR. */
