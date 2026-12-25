@@ -44,7 +44,7 @@ export function Supplies({ nav }: { nav: Nav }) {
     const count = actions.importSupplies(transferInput.trim());
     if (count === null) { setTransferError(true); return; }
     setExchange(undefined);
-    actions.showToast({ tone: 'info', title: t(count ? 'suppliesImported' : 'suppliesAlreadyImported') });
+    actions.showToast({ tone: count ? 'done' : 'info', title: t(count ? 'suppliesImported' : 'suppliesAlreadyImported') });
   };
   const rows = state.supplyItems.map((item) => ({ item, ...supplyStats(item, state.supplyEvents) }));
   const list = rows.filter((row) => row.low && row.toBuy > 0);

@@ -6,7 +6,7 @@ import { AddTile, Button, Card, CategoryBadge, CountryBadge, Field, IconButton, 
 import { SummaryText } from '../components/SummaryPanel';
 import { useStore } from '../store';
 import { accountBalance, netWorth } from '../lib/selectors';
-import { CURRENCIES, CURRENCY_CODES, formatMoney, rateLine, type CurrencyCode } from '../lib/money';
+import { CURRENCIES, CURRENCY_CODES, formatMoney, parseAmount, rateLine, type CurrencyCode } from '../lib/money';
 import type { Account, AccountKind } from '../types';
 import { SubPage } from '../components/SubPage';
 import type { Nav } from '../nav';
@@ -32,12 +32,12 @@ export function Accounts({ nav }: { nav: Nav }) {
 
   // Recording the difference keeps the history honest: nothing is rewritten, and the
   // balance lands exactly where he says it is.
+  // An empty field is not a balance of zero.
+  const typed = parseAmount(adjustText);
   const applyAdjust = () => {
-    if (!adjust) return;
+    if (!adjust || typed === null) return;
     const account = state.accounts.find((entry) => entry.id === adjust);
     if (!account) return;
-    const typed = Number(adjustText.replace(/[^\d.-]/g, ''));
-    if (!Number.isFinite(typed)) return;
     const current = accountBalance(state, account.id);
     const difference = Number((typed - current).toFixed(2));
     if (Math.abs(difference) < 0.01) {
@@ -65,7 +65,7 @@ export function Accounts({ nav }: { nav: Nav }) {
       name: name.trim(),
       kind,
       currency,
-      opening: Number(opening.replace(/[^\d.-]/g, '')) || 0,
+      opening: parseAmount(opening) ?? 0,
     });
     setName('');
     setOpening('');
@@ -160,7 +160,7 @@ export function Accounts({ nav }: { nav: Nav }) {
         visible={adjust !== null}
         onClose={() => setAdjust(null)}
         title={t('adjustBalanceTitle')} icon="scale-balance"
-        footer={<Button label={t('save')} onPress={applyAdjust} />}
+        footer={<Button label={typed === null ? t('typeAmount') : t('save')} disabled={typed === null} onPress={applyAdjust} />}
       >
         <View style={{ gap: spacing.md }}>
           <Text size={13} color={colors.inkSoft} align={layout.textAlign}>
@@ -179,7 +179,7 @@ export function Accounts({ nav }: { nav: Nav }) {
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
         title={t('newAccount')} icon="bank-outline"
-        footer={<Button label={t('save')} onPress={submit} />}
+        footer={<Button label={name.trim() ? t('save') : t('typeName')} disabled={!name.trim()} onPress={submit} />}
       >
         <View style={{ gap: spacing.lg }}>
           <Field label={t('accountName')} value={name} onChangeText={setName} placeholder={t('accountName')} />

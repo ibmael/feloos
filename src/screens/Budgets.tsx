@@ -21,7 +21,7 @@ import { monthKey } from '../lib/dates';
 import { budgetUsage } from '../lib/selectors';
 import { SPEND_CATEGORIES, categoryColor, categoryIcon, categoryTint, type CategoryId } from '../lib/categories';
 import type { Nav } from '../nav';
-import { convert } from '../lib/money';
+import { convert, parseAmount } from '../lib/money';
 
 export function Budgets({ nav }: { nav: Nav }) {
   const { state, t, money, num, actions } = useStore();
@@ -56,9 +56,9 @@ export function Budgets({ nav }: { nav: Nav }) {
     setSheetOpen(true);
   };
 
+  const amount = parseAmount(amountText) ?? 0;
   const submit = () => {
-    const amount = Number(amountText.replace(/[^\d.]/g, ''));
-    if (!amount) return;
+    if (amount <= 0) return;
     actions.upsertBudget({ id: editing ?? undefined, category, amount, alertAt: threshold });
     setSheetOpen(false);
   };
@@ -86,7 +86,8 @@ export function Budgets({ nav }: { nav: Nav }) {
               const warn = entry.ratio >= (entry.budget.alertAt ?? 80) / 100;
               return (
                 <PressScale key={entry.budget.id} onPress={() => openEdit(entry.budget.id)} style={styles.glassSlot}>
-                  <Glass left={1 - entry.ratio} color={categoryTint(entry.budget.category)} style={[styles.glass, over && { backgroundColor: colors.dangerSoft }]}>
+                  {/* Past the limit there is nothing left to pour, so the glass floods red instead of standing flat. */}
+                  <Glass left={over ? 0.86 : 1 - entry.ratio} color={over ? colors.dangerSoft : categoryTint(entry.budget.category)} style={styles.glass}>
                     <View style={{ alignItems: layout.start }}>
                       <CategoryBadge icon={categoryIcon(entry.budget.category)} color={categoryColor(entry.budget.category)} size={46} />
                     </View>
@@ -122,7 +123,7 @@ export function Budgets({ nav }: { nav: Nav }) {
         title={editing ? t('editBudget') : t('addBudget')} icon="wallet-outline"
         footer={
           <View style={{ gap: spacing.sm }}>
-            <Button label={t('save')} onPress={submit} />
+            <Button label={amount > 0 ? t('save') : t('typeAmount')} disabled={amount <= 0} onPress={submit} />
             {editing ? (
               <Button
                 variant="ghost"
@@ -142,7 +143,7 @@ export function Budgets({ nav }: { nav: Nav }) {
             <Text weight="semibold" size={13} color={colors.muted} align={layout.textAlign}>
               {t('category')}
             </Text>
-            <View style={styles.grid}>
+            <View style={[styles.grid, { flexDirection: layout.row }]}>
               {SPEND_CATEGORIES.map((cat) => {
                 const active = cat.id === category;
                 return (
@@ -165,7 +166,7 @@ export function Budgets({ nav }: { nav: Nav }) {
             keyboardType="numeric"
             value={amountText}
             onChangeText={setAmountText}
-            placeholder="3000"
+            placeholder={t('forExample', { value: '3000' })}
           />
           <View style={{ gap: spacing.sm }}>
             <Text weight="semibold" size={13} color={colors.muted} align={layout.textAlign}>
@@ -204,7 +205,7 @@ export function Budgets({ nav }: { nav: Nav }) {
                 if (confirmDelete) actions.removeBudget(confirmDelete);
                 setConfirmDelete(null);
                 setEditing(null);
-                actions.showToast({ tone: 'info', title: t('budgetDelete'), body: t('budgetDeleteBody') });
+                actions.showToast({ tone: 'info', icon: 'trash-can-outline', sound: 'removed', title: t('budgetDelete'), body: t('budgetDeleteBody') });
               }}
             />
             <Button variant="ghost" label={t('cancel')} onPress={() => setConfirmDelete(null)} />

@@ -156,12 +156,12 @@ export function Household({ nav }: { nav: Nav }) {
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
         title={t('addMember')} icon="account-outline"
-        footer={<Button label={t('save')} onPress={addMember} />}
+        footer={<Button label={memberName.trim() ? t('save') : t('typeName')} disabled={!memberName.trim()} onPress={addMember} />}
       >
         <Field label={t('memberName')} value={memberName} onChangeText={setMemberName} autoFocus />
       </Sheet>
 
-      <Sheet visible={budgetOpen} onClose={() => setBudgetOpen(false)} title={t('sharedBudget')} icon="home-heart" footer={<Button label={t('save')} disabled={!budgetValue} onPress={saveBudget} />}>
+      <Sheet visible={budgetOpen} onClose={() => setBudgetOpen(false)} title={t('sharedBudget')} icon="home-heart" footer={<Button label={budgetValue ? t('save') : t('typeAmount')} disabled={!budgetValue} onPress={saveBudget} />}>
         <Field label={`${t('sharedBudget')} · ${state.settings.currency}`} value={budgetText} onChangeText={setBudgetText} keyboardType="decimal-pad" autoFocus />
       </Sheet>
     </SubPage>

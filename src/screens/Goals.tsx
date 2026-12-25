@@ -8,6 +8,7 @@ import { SummaryText } from '../components/SummaryPanel';
 import { useStore } from '../store';
 import { toBase } from '../lib/selectors';
 import { SubPage } from '../components/SubPage';
+import { parseAmount } from '../lib/money';
 import type { Nav } from '../nav';
 
 export function Goals({ nav }: { nav: Nav }) {
@@ -22,9 +23,12 @@ export function Goals({ nav }: { nav: Nav }) {
   const savedTotal = state.goals.reduce((sum, goal) => sum + toBase(state, goal.saved, goal.currency), 0);
   const targetTotal = state.goals.reduce((sum, goal) => sum + toBase(state, goal.target, goal.currency), 0);
 
+  // The button says what is still missing instead of doing nothing.
+  const value = parseAmount(target) ?? 0;
+  const missing = !name.trim() ? t('typeName') : value <= 0 ? t('typeAmount') : null;
+  const added = parseAmount(contributeAmount) ?? 0;
   const submitGoal = () => {
-    const value = Number(target.replace(/[^\d.]/g, ''));
-    if (!name.trim() || !value) return;
+    if (missing) return;
     actions.addGoal({ name: name.trim(), target: value });
     setName('');
     setTarget('');
@@ -32,9 +36,8 @@ export function Goals({ nav }: { nav: Nav }) {
   };
 
   const submitContribution = () => {
-    const value = Number(contributeAmount.replace(/[^\d.]/g, ''));
-    if (!contributeTo || !value) return;
-    actions.contributeToGoal(contributeTo, value);
+    if (!contributeTo || added <= 0) return;
+    actions.contributeToGoal(contributeTo, added);
     setContributeTo(null);
     setContributeAmount('');
   };
@@ -99,7 +102,7 @@ export function Goals({ nav }: { nav: Nav }) {
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
         title={t('addGoal')} icon="target"
-        footer={<Button label={t('save')} onPress={submitGoal} />}
+        footer={<Button label={missing ?? t('save')} disabled={missing !== null} onPress={submitGoal} />}
       >
         <View style={{ gap: spacing.lg }}>
           <Field label={t('goalName')} value={name} onChangeText={setName} placeholder={t('goalName')} />
@@ -108,7 +111,7 @@ export function Goals({ nav }: { nav: Nav }) {
             value={target}
             onChangeText={setTarget}
             keyboardType="numeric"
-            placeholder="10000"
+            placeholder={t('forExample', { value: '10000' })}
           />
         </View>
       </Sheet>
@@ -117,7 +120,7 @@ export function Goals({ nav }: { nav: Nav }) {
         visible={Boolean(contributeTo)}
         onClose={() => setContributeTo(null)}
         title={t('contribute')} icon="cash"
-        footer={<Button label={t('save')} onPress={submitContribution} />}
+        footer={<Button label={added > 0 ? t('save') : t('typeAmount')} disabled={added <= 0} onPress={submitContribution} />}
       >
         <Field
           label={t('contributeAmount')}

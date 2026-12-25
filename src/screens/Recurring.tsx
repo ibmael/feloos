@@ -49,7 +49,7 @@ export function Recurring({nav}:{nav:Nav}){
    </Card>;})}
   <AddTile label={t('ruleAdd')} onPress={()=>start()}/>
  </View>
- {editing?<Sheet visible title={editing.id?t('edit'):t('ruleAdd')} icon="calendar-clock" onClose={()=>setEditing(null)} footer={<Button label={t('save')} disabled={!valid} onPress={()=>{if(!valid||!amount)return;actions.saveRule({...editing,amount,title:editing.title.trim()},editing.id||undefined);setEditing(null);}}/>}>
+ {editing?<Sheet visible title={editing.id?t('edit'):t('ruleAdd')} icon="calendar-clock" onClose={()=>setEditing(null)} footer={<Button label={!editing.title.trim()?t('typeName'):!amount?t('typeAmount'):t('save')} disabled={!valid} onPress={()=>{if(!valid||!amount)return;actions.saveRule({...editing,amount,title:editing.title.trim()},editing.id||undefined);setEditing(null);}}/>}>
  <View style={{gap:spacing.sm}}><Field label={t('ruleName')} value={editing.title} maxLength={80} onChangeText={v=>patch({title:v})}/><Field label={t('amount')} keyboardType="decimal-pad" value={price} onChangeText={setPrice}/><DateField label={t('ruleStart')} value={editing.anchor} onChange={v=>patch({anchor:v})}/>
  {row((['weekly','monthly','yearly'] as Frequency[]).map(f=><Chip key={f} label={t(`rule_${f}`)} active={editing.frequency===f} onPress={()=>patch({frequency:f})}/>))}
  {row((['expense','income'] as const).map(k=><Chip key={k} label={t(k)} active={editing.kind===k} onPress={()=>patch({kind:k,category:k==='income'?'unsortedIncome':'bills'})}/>))}

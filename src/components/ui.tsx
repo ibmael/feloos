@@ -23,10 +23,11 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './Icon';
 import { AnimatedBar, FadeIn, PopIn, PressScale, isRecolouring, motionAllowed } from './motion';
 import { colors, radius, shadow, spacing, type, type Weight, themedStyles } from '../theme';
-import { useStore } from '../store';
+import { UNDO_MS, useStore } from '../store';
 
 export type { IconName };
 
@@ -699,42 +700,82 @@ export function EmptyState({ icon, title, body }: { icon: IconName; title: strin
   );
 }
 
+/** The time left to undo, running out along the bottom edge. */
+function TimeLeft({ color }: { color: string }) {
+  const layout = useLayout();
+  const left = useRef(new Animated.Value(1)).current;
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const animation = Animated.timing(left, { toValue: 0, duration: UNDO_MS, easing: Easing.linear, useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [left]);
+  return (
+    <View pointerEvents="none" style={styles.timeLeft} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <Animated.View style={{ height: 3, backgroundColor: color, transform: [{ translateX: left.interpolate({ inputRange: [0, 1], outputRange: [layout.isRTL ? width : -width, 0] }) }] }} />
+    </View>
+  );
+}
+
+/**
+ * One line about what just happened. Petrol, so it stands out on the mango panels it lands on,
+ * and red only for a limit that was passed.
+ */
 export function ToastHost() {
   const { toast, actions, t } = useStore();
   const layout = useLayout();
-  if (!toast) return null;
+  const insets = useSafeAreaInsets();
+  // Kept while it leaves, so it slides back up with its words still on it.
+  const [shown, setShown] = useState(toast);
+  const place = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (toast) {
+      setShown(toast);
+      place.setValue(motionAllowed() ? 0 : 1);
+      const animation = Animated.spring(place, { toValue: 1, damping: 17, stiffness: 240, mass: 0.8, useNativeDriver: true });
+      animation.start();
+      return () => animation.stop();
+    }
+    const animation = Animated.timing(place, { toValue: 0, duration: motionAllowed() ? 180 : 0, easing: Easing.in(Easing.quad), useNativeDriver: true });
+    animation.start(({ finished }) => { if (finished) setShown(null); });
+    return () => animation.stop();
+  }, [toast, place]);
+  if (!shown) return null;
+
   const tone = {
-    info: { bg: colors.ink, fg: colors.canvas, icon: 'information-outline' as IconName },
-    warn: { bg: colors.warnSoft, fg: colors.warn, icon: 'alert-outline' as IconName },
-    danger: { bg: colors.dangerSoft, fg: colors.danger, icon: 'alert-circle-outline' as IconName },
-  }[toast.tone];
+    done: { bg: colors.bar, fg: colors.white, soft: colors.onBar, disc: colors.brand, mark: colors.onBrand, icon: 'check' as IconName },
+    info: { bg: colors.bar, fg: colors.white, soft: colors.onBar, disc: colors.onBrandSoft, mark: colors.onBrand, icon: 'information-outline' as IconName },
+    warn: { bg: colors.bar, fg: colors.white, soft: colors.onBar, disc: colors.brandLine, mark: colors.onBrand, icon: 'alert-outline' as IconName },
+    danger: { bg: colors.coinEdge, fg: colors.white, soft: colors.white, disc: colors.white, mark: colors.coinEdge, icon: 'alert-circle-outline' as IconName },
+  }[shown.tone];
   return (
-    <View pointerEvents="box-none" style={styles.toastWrap}>
-      <FadeIn key={toast.title} offset={28}>
-      <Pressable onPress={actions.dismissToast} style={[styles.toast, { backgroundColor: tone.bg, flexDirection: layout.row }]}>
-        <Icon name={tone.icon} size={20} color={tone.fg} />
-        <View style={{ flex: 1 }}>
-          <Text weight="semibold" size={14} color={tone.fg} align={layout.textAlign}>
-            {toast.title}
-          </Text>
-          {toast.body ? (
-            <Text size={12} color={tone.fg} align={layout.textAlign} style={{ opacity: 0.9 }}>
-              {toast.body}
-            </Text>
+    <View pointerEvents="box-none" style={[styles.toastWrap, { top: insets.top + spacing.sm }]}>
+      <Animated.View
+        accessibilityLiveRegion="polite"
+        pointerEvents={toast ? 'auto' : 'none'}
+        style={[styles.toastShade, { opacity: place.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 1] }), transform: [{ translateY: place.interpolate({ inputRange: [0, 1], outputRange: [-46, 0] }) }, { scale: place.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }]}
+      >
+        <Pressable onPress={actions.dismissToast} style={[styles.toast, { backgroundColor: tone.bg, flexDirection: layout.row }]}>
+          <PopIn key={`disc${shown.id}`} delay={90} from={0.3} style={[styles.toastDisc, { backgroundColor: tone.disc }]}>
+            <Icon name={shown.icon ?? tone.icon} size={22} color={tone.mark} />
+          </PopIn>
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="semibold" size={15} color={tone.fg} align={layout.textAlign}>{shown.title}</Text>
+            {shown.body ? <Text size={13} color={tone.soft} align={layout.textAlign}>{shown.body}</Text> : null}
+          </View>
+          {shown.undo ? (
+            <Pressable
+              onPress={() => { shown.undo?.(); actions.dismissToast(); }}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={({ pressed }) => [styles.undo, { backgroundColor: tone.disc, opacity: pressed ? 0.75 : 1 }]}
+            >
+              <Text weight="semibold" size={14} color={tone.mark}>{t('undo')}</Text>
+            </Pressable>
           ) : null}
-        </View>
-        {toast.undo ? (
-          <Pressable
-            onPress={() => { toast.undo?.(); actions.dismissToast(); }}
-            accessibilityRole="button"
-            hitSlop={10}
-            style={[styles.undo, { borderColor: tone.fg }]}
-          >
-            <Text weight="semibold" size={14} color={tone.fg}>{t('undo')}</Text>
-          </Pressable>
-        ) : null}
-      </Pressable>
-      </FadeIn>
+          {shown.undo && toast ? <TimeLeft key={`left${shown.id}`} color={tone.disc} /> : null}
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }
@@ -865,14 +906,18 @@ const styles = themedStyles(() => StyleSheet.create({
     position: 'absolute',
     left: spacing.lg,
     right: spacing.lg,
-    bottom: 112,
   },
-  undo: { minHeight: 40, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: 14, borderWidth: 1.5 },
+  undo: { minHeight: 42, justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: 21 },
+  toastShade: { borderRadius: radius.lg, ...shadow },
+  toastDisc: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  timeLeft: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, overflow: 'hidden' },
   toast: {
-    borderRadius: radius.md,
-    padding: spacing.md,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    minHeight: 66,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
     gap: spacing.md,
     alignItems: 'center',
-    ...shadow,
   },
 }));

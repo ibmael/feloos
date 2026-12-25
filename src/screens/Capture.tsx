@@ -58,7 +58,7 @@ export function Capture({ nav }: { nav: Nav }) {
     const result = parseBankMessage(source);
     setParsed(result);
     setTried(true);
-    if (result) actions.showToast({ tone: 'info', title: t('captureFound'), body: `${result.amount} ${result.currency ?? ''}` });
+    if (result) actions.showToast({ tone: 'done', title: t('captureFound'), body: `${result.amount} ${result.currency ?? ''}` });
   };
 
   const add = () => {

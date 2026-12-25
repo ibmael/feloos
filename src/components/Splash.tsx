@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-n
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Path } from 'react-native-svg';
 import { colors } from '../theme';
-import { playSplashSound } from '../lib/splashSound';
+import { playSound } from '../lib/sounds';
 import { useStore } from '../store';
 import { MARK_PATH, MARK_STROKE } from './BrandMark';
 import { motionAllowed } from './motion';
@@ -106,7 +106,7 @@ export function Splash({ leaving = false, onGone }: { leaving?: boolean; onGone?
       run(credit, IMPACT_AT + 150, 420, Easing.out(Easing.cubic)),
     ]);
     enter.start();
-    if (audible) playSplashSound();
+    if (audible) playSound('splash');
     const settle = setTimeout(() => [rise, drift, name, fall, float, drops, credit].forEach((value) => value.setValue(1)), SETTLED_MS);
     return () => {
       clearTimeout(settle);
