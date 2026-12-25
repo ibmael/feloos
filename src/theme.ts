@@ -1,7 +1,8 @@
 /**
  * Design tokens for Feloos.
  * Calm, card-based visual language: soft off-white canvas, white cards with
- * hairline borders, one teal accent, generous spacing.
+ * hairline borders, one teal accent, generous spacing. One deep teal brand panel per
+ * screen at most, with a gold coin as its only bright note.
  */
 import { Platform, TextStyle } from 'react-native';
 
@@ -32,6 +33,16 @@ export interface Palette {
   danger: string;
   dangerSoft: string;
   white: string;
+  /** Chart columns that are not the one being looked at. */
+  barIdle: string;
+  /** The launch screen, the lock and the balance panel. White text sits on it. */
+  brand: string;
+  onBrandMuted: string;
+  onBrandDanger: string;
+  /** The coin in the mark, and the one main action on a brand panel. */
+  coin: string;
+  coinEdge: string;
+  onCoin: string;
   overlay: string;
 }
 
@@ -58,6 +69,13 @@ export const lightPalette: Palette = {
   danger: '#C2413C',
   dangerSoft: '#FBEDEC',
   white: '#FFFFFF',
+  barIdle: '#A9CBD6',
+  brand: '#0B4F60',
+  onBrandMuted: '#B5D5DD',
+  onBrandDanger: '#FFB9B2',
+  coin: '#F4B740',
+  coinEdge: '#C98A17',
+  onCoin: '#2B1D00',
   overlay: 'rgba(10, 24, 32, 0.42)',
 };
 
@@ -87,6 +105,13 @@ export const darkPalette: Palette = {
   danger: '#F0786F',
   dangerSoft: '#2C1614',
   white: '#FFFFFF',
+  barIdle: '#2C5663',
+  brand: '#0D4351',
+  onBrandMuted: '#A9C9D2',
+  onBrandDanger: '#FFB9B2',
+  coin: '#F4B740',
+  coinEdge: '#C98A17',
+  onCoin: '#2B1D00',
   overlay: 'rgba(0, 0, 0, 0.6)',
 };
 

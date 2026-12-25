@@ -2,12 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import { Button, Card, CategoryBadge, EmptyState, Header, Screen, Segmented, Text, useLayout } from '../components/ui';
+import { Card, EmptyState, Header, IconButton, Screen, Segmented, Text, useLayout } from '../components/ui';
 import { Bars, Donut } from '../components/charts';
 import { useStore } from '../store';
 import { monthKey, monthRange, weekRange, dayLabel } from '../lib/dates';
-import { byCategory, dailySeries, spendTotal, topPlaces } from '../lib/selectors';
-import { categoryColor, categoryIcon, categoryTint } from '../lib/categories';
+import { byCategory, dailyMoney, dailySeries, spendTotal, topPlaces } from '../lib/selectors';
+import { categoryColor } from '../lib/categories';
 import type { Nav } from '../nav';
 
 export function Reports({ nav }: { nav: Nav }) {
@@ -30,7 +30,7 @@ export function Reports({ nav }: { nav: Nav }) {
   const total = spendTotal(state, range);
   const prevTotal = spendTotal(state, previous);
   const slices = byCategory(state, range);
-  const places = topPlaces(state, range, 4);
+  const places = topPlaces(state, range, 3);
   const series = dailySeries(state, range);
 
   const chartData = useMemo(() => {
@@ -45,16 +45,19 @@ export function Reports({ nav }: { nav: Nav }) {
     return buckets.map((value, index) => ({ label: `W${index + 1}`, value }));
   }, [period, series, lang]);
 
+  const withdrawn = dailyMoney(state).withdrawals;
   const change = total - prevTotal;
   const pct = prevTotal > 0 ? Math.round((Math.abs(change) / prevTotal) * 100) : 0;
   const donutSlices = slices.slice(0, 5).map((slice) => ({ value: slice.amount, color: categoryColor(slice.category) }));
-  const topShare = slices[0];
   const avg = series.length ? total / series.filter((point) => point.amount > 0).length || 1 : 0;
 
   return (
     <Screen>
-      <Header title={t('reportsTitle')} subtitle={t('trend')} large />
-      <Button style={{marginBottom:spacing.md}} label={t('calendarTitle')} icon="calendar-month-outline" variant="soft" onPress={()=>nav.go('calendar')}/>
+      <Header
+        title={t('reportsTitle')}
+        large
+        right={<IconButton icon="calendar-month-outline" accessibilityLabel={t('calendarTitle')} onPress={() => nav.go('calendar')} />}
+      />
 
       <Segmented
         options={[
@@ -65,37 +68,31 @@ export function Reports({ nav }: { nav: Nav }) {
         onChange={(next) => setPeriod(next)}
       />
 
-      <Card style={{ marginTop: spacing.lg, gap: 6 }}>
-        <Text size={12} color={colors.muted} align={layout.textAlign}>
-          {t('spentTotal')} · {label}
-        </Text>
-        <Text weight="bold" size={30} style={{ letterSpacing: -0.8 }}>
-          {money(total, undefined, { decimals: 0 })}
-        </Text>
-        {prevTotal > 0 ? (
-          <View style={{ flexDirection: layout.row, alignItems: 'center', gap: 4 }}>
-            <MaterialCommunityIcons
-              name={change >= 0 ? 'trending-up' : 'trending-down'}
-              size={14}
-              color={change >= 0 ? colors.danger : colors.positive}
-            />
-            <Text size={12} color={change >= 0 ? colors.danger : colors.positive} weight="medium">
-              {num(pct, 0)}% {t('vsLastPeriod', { period: label })}
-            </Text>
-          </View>
-        ) : null}
-      </Card>
-
       {slices.length === 0 ? (
         <EmptyState icon="chart-donut" title={t('noData')} />
       ) : (
         <>
-          <Card style={{ marginTop: spacing.lg, gap: spacing.lg }}>
-            <Text weight="semibold" size={15} align={layout.textAlign}>
-              {t('byCategory')}
-            </Text>
+          <Card style={{ marginTop: spacing.lg, padding: spacing.xl, gap: spacing.lg }}>
+            <View style={{ flexDirection: layout.row, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+              <Text weight="semibold" size={16}>
+                {t('byCategory')}
+              </Text>
+              {prevTotal > 0 ? (
+                <View style={{ flexDirection: layout.row, alignItems: 'center', gap: 4 }}>
+                  <MaterialCommunityIcons
+                    name={change >= 0 ? 'trending-up' : 'trending-down'}
+                    size={15}
+                    color={change >= 0 ? colors.danger : colors.positive}
+                  />
+                  <Text size={12} color={change >= 0 ? colors.danger : colors.positive} weight="medium">
+                    {num(pct, 0)}% {t('vsLastPeriod', { period: label })}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
             <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.lg }}>
               <Donut
+                key={period}
                 slices={donutSlices}
                 size={140}
                 thickness={16}
@@ -106,7 +103,7 @@ export function Reports({ nav }: { nav: Nav }) {
                 {slices.slice(0, 4).map((slice) => (
                   <View key={slice.category} style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
                     <View style={[styles.legendDot, { backgroundColor: categoryColor(slice.category) }]} />
-                    <Text size={12} color={colors.inkSoft} numberOfLines={1} style={{ flex: 1 }} align={layout.textAlign}>
+                    <Text size={13} color={colors.inkSoft} numberOfLines={1} style={{ flex: 1 }} align={layout.textAlign}>
                       {t(`cat.${slice.category}` as 'cat.food')}
                     </Text>
                     <Text size={12} weight="semibold" color={colors.ink}>
@@ -118,20 +115,25 @@ export function Reports({ nav }: { nav: Nav }) {
             </View>
           </Card>
 
-          <Card style={{ marginTop: spacing.lg, gap: spacing.md }}>
+          <Card style={{ marginTop: spacing.lg, padding: spacing.xl, gap: spacing.md }}>
             <View style={{ flexDirection: layout.row, justifyContent: 'space-between' }}>
-              <Text weight="semibold" size={15}>
+              <Text weight="semibold" size={16}>
                 {t('trend')}
               </Text>
               <Text size={12} color={colors.muted}>
                 {t('avgDay')} {money(avg, undefined, { decimals: 0 })}
               </Text>
             </View>
-            <Bars data={chartData} height={120} />
+            <Bars key={period} data={chartData} height={120} />
+            {withdrawn > 0 ? (
+              <Text size={12} color={colors.muted} align={layout.textAlign}>
+                {t('todayWithdrawals')} {money(withdrawn)}
+              </Text>
+            ) : null}
           </Card>
 
-          <Card style={{ marginTop: spacing.lg, gap: spacing.md }}>
-            <Text weight="semibold" size={15} align={layout.textAlign}>
+          <Card style={{ marginTop: spacing.lg, padding: spacing.xl, gap: spacing.md }}>
+            <Text weight="semibold" size={16} align={layout.textAlign}>
               {t('topPlaces')}
             </Text>
             {places.length === 0 ? (
@@ -159,28 +161,6 @@ export function Reports({ nav }: { nav: Nav }) {
               ))
             )}
           </Card>
-
-          {topShare ? (
-            <Card style={{ marginTop: spacing.lg, backgroundColor: colors.primaryFaint, borderColor: colors.primaryFaint }}>
-              <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
-                <CategoryBadge
-                  icon={categoryIcon(topShare.category) as never}
-                  color={categoryColor(topShare.category)}
-                  tint={colors.white}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text size={11} color={colors.primary} weight="semibold">
-                    {t('insight')}
-                  </Text>
-                  <Text size={13} color={colors.inkSoft} align={layout.textAlign}>
-                    {lang === 'ar'
-                      ? `${t(`cat.${topShare.category}` as 'cat.food')} هي أكبر فئة: ${num(Math.round(topShare.share * 100), 0)}% من صرفك (${money(topShare.amount, undefined, { decimals: 0 })}).`
-                      : `${t(`cat.${topShare.category}` as 'cat.food')} is your top category at ${num(Math.round(topShare.share * 100), 0)}% of spending (${money(topShare.amount, undefined, { decimals: 0 })}).`}
-                  </Text>
-                </View>
-              </View>
-            </Card>
-          ) : null}
         </>
       )}
       <View style={{ height: spacing.xxl }} />

@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, shadow, spacing, themedStyles } from '../theme';
 import { Button, Card, CountryBadge, Field, Text, useLayout } from '../components/ui';
+import { BrandMark } from '../components/BrandMark';
+import { FadeIn } from '../components/motion';
 import { useStore } from '../store';
 import { CURRENCIES, COUNTRIES, currencyForCountry, type CountryCode, type CurrencyCode } from '../lib/money';
 import type { Lang } from '../i18n';
@@ -53,11 +55,11 @@ export function Onboarding() {
         </View>
 
         <View style={styles.top}>
-        <View style={styles.body}>
+        <FadeIn key={step} offset={14} style={styles.body}>
         {step === 0 ? (
           <View style={{ gap: spacing.lg }}>
             <View style={styles.logo}>
-              <MaterialCommunityIcons name="wallet" size={30} color={colors.white} />
+              <BrandMark size={56} />
             </View>
             <View style={{ gap: spacing.sm }}>
               <Text weight="bold" size={26} align={layout.textAlign} style={{ lineHeight: 34 }}>
@@ -196,7 +198,7 @@ export function Onboarding() {
             </View>
           </View>
         ) : null}
-        </View>
+        </FadeIn>
         </View>
 
           <View style={[styles.actions, { flexDirection: layout.row }]}>
@@ -221,10 +223,10 @@ const styles = themedStyles(() => StyleSheet.create({
   progressRow: { flexDirection: 'row', gap: 6 },
   progressDot: { height: 4, borderRadius: 2 },
   logo: {
-    width: 54,
-    height: 54,
-    borderRadius: 18,
-    backgroundColor: colors.primary,
+    width: 76,
+    height: 76,
+    borderRadius: 22,
+    backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadow,

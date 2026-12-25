@@ -1,3 +1,6 @@
+import type { GestureResponderEvent } from 'react-native';
+import type { Settings } from './types';
+
 export type Route =
   | 'home'
   | 'reports'
@@ -22,4 +25,6 @@ export interface Nav {
   go: (route: Route, captureId?: string) => void;
   back: () => void;
   route: Route;
+  /** Changes the look, spreading from where the tap landed. */
+  setTheme: (theme: NonNullable<Settings['theme']>, event: GestureResponderEvent) => void;
 }

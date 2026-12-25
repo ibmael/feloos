@@ -23,7 +23,7 @@ import type { Nav } from '../nav';
 import { convert } from '../lib/money';
 
 export function Budgets({ nav }: { nav: Nav }) {
-  const { state, t, money, num, actions } = useStore();
+  const { state, t, money, actions } = useStore();
   const layout = useLayout();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -64,98 +64,61 @@ export function Budgets({ nav }: { nav: Nav }) {
 
   return (
     <Screen>
-      <Header title={t('budgetsTitle')} subtitle={t('budgetsSub')} large />
+      <Header title={t('budgetsTitle')} large />
 
-      <Card style={{ marginTop: spacing.md, gap: spacing.md }}>
-        <View style={{ flexDirection: layout.row, justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <View>
-            <Text size={12} color={colors.muted} align={layout.textAlign}>
-              {t('spent')}
-            </Text>
-            <Text weight="bold" size={26}>
-              {money(totalSpent, undefined, { decimals: 0 })}
-            </Text>
-          </View>
-          <View style={{ alignItems: layout.isRTL ? 'flex-start' : 'flex-end' }}>
-            <Text size={12} color={colors.muted}>
+      {usage.length === 0 ? (
+        <EmptyState icon="wallet-outline" title={t('noBudgets')} body={t('budgetsSub')} />
+      ) : (
+        <>
+          <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.sm }}>
+            <Text size={14} color={colors.muted} align={layout.textAlign}>
               {t('remaining')}
             </Text>
-            <Text weight="semibold" size={16} color={totalLimit - totalSpent >= 0 ? colors.positive : colors.danger}>
-              {money(Math.abs(totalLimit - totalSpent), undefined, { decimals: 0 })}
+            <Text weight="bold" size={32} align={layout.textAlign} color={totalSpent > totalLimit ? colors.danger : colors.ink}>
+              {money(totalLimit - totalSpent, undefined, { decimals: 0 })}
+            </Text>
+            <Progress value={totalLimit ? totalSpent / totalLimit : 0} color={totalSpent > totalLimit ? colors.danger : colors.primary} height={10} />
+            <Text size={13} color={colors.muted} align={layout.textAlign}>
+              {t('spent')} {money(totalSpent, undefined, { decimals: 0 })} {t('ofBudget', { amount: money(totalLimit, undefined, { decimals: 0 }) })}
             </Text>
           </View>
-        </View>
-        <Progress
-          value={totalLimit ? totalSpent / totalLimit : 0}
-          color={totalSpent > totalLimit ? colors.danger : colors.primary}
-          height={10}
-        />
-        <Text size={11} color={colors.faint} align={layout.textAlign}>
-          {t('ofBudget', { amount: money(totalLimit, undefined, { decimals: 0 }) })} · {t('budgetPerMonth')}
-        </Text>
-      </Card>
 
-      <View style={{ marginTop: spacing.xl, gap: spacing.md }}>
-        {usage.length === 0 ? (
-          <EmptyState icon="wallet-outline" title={t('noBudgets')} />
-        ) : (
-          usage.map((entry) => {
-            const over = entry.ratio >= 1;
-            const warn = entry.ratio >= (entry.budget.alertAt ?? 80) / 100;
-            return (
-              <Pressable key={entry.budget.id} onPress={() => openEdit(entry.budget.id)}>
-                <Card style={{ gap: spacing.md }}>
-                  <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
-                    <CategoryBadge
-                      icon={categoryIcon(entry.budget.category) as never}
-                      color={categoryColor(entry.budget.category)}
-                      tint={categoryTint(entry.budget.category)}
-                    />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text weight="semibold" size={14} align={layout.textAlign}>
+          <Card padded={false}>
+            {usage.map((entry, index) => {
+              const over = entry.ratio >= 1;
+              const warn = entry.ratio >= (entry.budget.alertAt ?? 80) / 100;
+              const tone = over ? colors.danger : warn ? colors.warn : colors.primary;
+              return (
+                <Pressable
+                  key={entry.budget.id}
+                  onPress={() => openEdit(entry.budget.id)}
+                  accessibilityRole="button"
+                  style={[styles.entry, { flexDirection: layout.row }, index > 0 && styles.entryLine]}
+                >
+                  <CategoryBadge
+                    icon={categoryIcon(entry.budget.category) as never}
+                    color={categoryColor(entry.budget.category)}
+                    tint={categoryTint(entry.budget.category)}
+                  />
+                  <View style={{ flex: 1, gap: spacing.sm }}>
+                    <View style={{ flexDirection: layout.row, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+                      <Text weight="semibold" size={15} align={layout.textAlign} style={{ flex: 1 }} numberOfLines={1}>
                         {t(`cat.${entry.budget.category}` as 'cat.food')}
                       </Text>
-                      <Text size={11} color={colors.muted} align={layout.textAlign}>
-                        {money(entry.spent, undefined, { decimals: 0 })} / {money(entry.limit, undefined, { decimals: 0 })}
+                      <Text size={13} weight="medium" color={over || warn ? tone : colors.muted}>
+                        {over
+                          ? t('overBy', { amount: money(Math.abs(entry.remaining), undefined, { decimals: 0 }) })
+                          : `${t('remaining')} ${money(entry.remaining, undefined, { decimals: 0 })}`}
                       </Text>
                     </View>
-                    <View
-                      style={[
-                        styles.badge,
-                        {
-                          backgroundColor: over ? colors.dangerSoft : warn ? colors.warnSoft : colors.positiveSoft,
-                        },
-                      ]}
-                    >
-                      <Text
-                        size={11}
-                        weight="semibold"
-                        color={over ? colors.danger : warn ? colors.warn : colors.positive}
-                      >
-                        {num(Math.round(entry.ratio * 100), 0)}%
-                      </Text>
-                    </View>
+                    <Progress value={entry.ratio} color={tone} height={6} />
                   </View>
-                  <Progress
-                    value={entry.ratio}
-                    color={over ? colors.danger : warn ? colors.warn : colors.primary}
-                  />
-                  <View style={{ flexDirection: layout.row, justifyContent: 'space-between' }}>
-                    <Text size={11} color={colors.faint}>
-                      {t('alertAt')} {entry.budget.alertAt}%
-                    </Text>
-                    <Text size={11} color={over ? colors.danger : colors.muted} weight="medium">
-                      {over
-                        ? t('overBy', { amount: money(Math.abs(entry.remaining), undefined, { decimals: 0 }) })
-                        : `${t('remaining')} ${money(entry.remaining, undefined, { decimals: 0 })}`}
-                    </Text>
-                  </View>
-                </Card>
-              </Pressable>
-            );
-          })
-        )}
-      </View>
+                </Pressable>
+              );
+            })}
+          </Card>
+        </>
+      )}
 
       <Button label={t('addBudget')} icon="plus" variant="soft" onPress={openNew} style={{ marginTop: spacing.lg }} />
 
@@ -274,7 +237,8 @@ export function Budgets({ nav }: { nav: Nav }) {
 }
 
 const styles = themedStyles(() => StyleSheet.create({
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill },
+  entry: { alignItems: 'center', gap: spacing.md, padding: spacing.lg },
+  entryLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   gridItem: {
     width: '23%',

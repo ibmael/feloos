@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import { Button, Card, Chip, Field, Sheet, Text, useLayout } from '../components/ui';
+import { Button, Card, Chip, Field, Sheet, Segmented, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { CATEGORIES, categoryColor, categoryIcon, categoryTint, SPEND_CATEGORIES, INCOME_CATEGORIES, type CategoryId } from '../lib/categories';
 import { parseExpenseSentence } from '../lib/parseExpense';
@@ -104,25 +104,14 @@ export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: N
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }} showsVerticalScrollIndicator={false}>
-        <View style={[styles.segmented, { flexDirection: layout.row }]}>
-          {(['expense', 'income', 'withdrawal'] as const).map((option) => {
-            const active = option === kind;
-            return (
-              <Pressable
-                key={option}
-                onPress={() => {
-                  setKind(option);
-                  if (option !== kind) setCategory(option === 'expense' ? 'other' : option === 'income' ? 'unsortedIncome' : 'other');
-                }}
-                style={[styles.segment, active && styles.segmentActive]}
-              >
-                <Text size={13} weight={active ? 'semibold' : 'medium'} color={active ? colors.ink : colors.muted}>
-                  {t(option)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Segmented
+          options={(['expense', 'income', 'withdrawal'] as const).map((option) => ({ value: option, label: t(option) }))}
+          value={kind}
+          onChange={(option) => {
+            setKind(option);
+            if (option !== kind) setCategory(option === 'income' ? 'unsortedIncome' : 'other');
+          }}
+        />
 
         <Card style={{ gap: spacing.sm }}>
           <Text size={12} color={colors.muted} align={layout.textAlign}>
@@ -278,6 +267,14 @@ export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: N
 }
 
 const styles = themedStyles(() => StyleSheet.create({
+  readBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   header: { alignItems: 'center', padding: spacing.lg, gap: spacing.sm },
   closeBtn: {
     width: 36,
@@ -294,17 +291,6 @@ const styles = themedStyles(() => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     borderRadius: 18,
     backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmented: { backgroundColor: colors.primaryFaint, borderRadius: radius.md, padding: 4, gap: 4 },
-  segment: { flex: 1, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  segmentActive: { backgroundColor: colors.card },
-  readBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
