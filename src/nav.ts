@@ -4,6 +4,7 @@ import type { Settings } from './types';
 export type Route =
   | 'home'
   | 'reports'
+  | 'recap'
   | 'transactions'
   | 'calendar'
   | 'recurring'
@@ -22,7 +23,8 @@ export type Route =
   | 'receipt';
 
 export interface Nav {
-  go: (route: Route, captureId?: string) => void;
+  /** `id` is the record to open, the category a new expense starts with, or the month to sum up. */
+  go: (route: Route, id?: string) => void;
   back: () => void;
   route: Route;
   /** Changes the look, spreading from where the tap landed. */

@@ -1,18 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, PermissionsAndroid, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing, themedStyles } from '../theme';
-import { Button, Card, Chip, Field, Header, Screen, Text, useLayout } from '../components/ui';
+import { Icon } from '../components/Icon';
+import { colors, spacing, themedStyles } from '../theme';
+import { Button, Card, Chip, Field, Text, useLayout } from '../components/ui';
+import { TxnRow } from '../components/TxnRow';
 import { useStore } from '../store';
 import { parseBankMessage, type ParsedMessage } from '../lib/parseBankMessage';
-import { dayLabel } from '../lib/dates';
-import { CURRENCIES } from '../lib/money';
+import { SubPage } from '../components/SubPage';
 import type { Nav } from '../nav';
 import { withExternalIntent } from '../lib/externalIntent';
 
 export function Capture({ nav }: { nav: Nav }) {
-  const { state, t, lang, money, actions } = useStore();
+  const { state, t, money, actions } = useStore();
   const layout = useLayout();
   const [text, setText] = useState('');
   const [parsed, setParsed] = useState<ParsedMessage | null>(null);
@@ -79,54 +79,48 @@ export function Capture({ nav }: { nav: Nav }) {
   };
 
   return (
-    <Screen>
-      <Header title={t('captureTitle')} subtitle={t('captureSub')} onBack={nav.back} large />
-
-      <Card style={{ gap: spacing.md, backgroundColor: permission.enabled ? colors.positiveSoft : colors.primaryFaint, borderColor: permission.enabled ? colors.positiveSoft : colors.primaryFaint }}>
-        <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-          <MaterialCommunityIcons
-            name={permission.enabled ? 'bell-check-outline' : 'bell-outline'}
-            size={18}
-            color={permission.enabled ? colors.positive : colors.primary}
-          />
-          <Text weight="semibold" size={13} color={permission.enabled ? colors.positive : colors.primary} style={{ flex: 1 }} align={layout.textAlign}>
-            {permission.enabled ? t('capturePermOn') : t('capturePermOff')}
+    <SubPage
+      id="capture"
+      title={t('captureTitle')}
+      onBack={nav.back}
+      hero={
+        <View style={{ gap: spacing.md }}>
+          <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
+            <Icon name={permission.enabled ? 'bell-check-outline' : 'bell-outline'} weight="duotone" size={34} color={colors.onBrand} />
+            <Text weight="bold" size={20} color={colors.onBrand} style={{ flex: 1 }} align={layout.textAlign}>
+              {permission.enabled ? t('capturePermOn') : t('capturePermOff')}
+            </Text>
+          </View>
+          <Text size={13} color={colors.onBrandMuted} align={layout.textAlign}>
+            {permission.available ? t('capturePermBody') : t('capturePermUnavailable')}
           </Text>
+          {!permission.enabled && permission.available ? (
+            <Button variant="onBrand" label={t('capturePermCta')} icon="cog-outline" onPress={() => { actions.openCaptureSettings(); }} />
+          ) : null}
         </View>
-        <Text size={12} color={colors.inkSoft} align={layout.textAlign}>
-          {t('capturePermBody')}
-        </Text>
-        {!permission.enabled && permission.available ? (
-          <Button label={t('capturePermCta')} icon="cog-outline" onPress={() => { actions.openCaptureSettings(); }} />
-        ) : null}
-        {!permission.available ? (
-          <Text size={11} color={colors.faint} align={layout.textAlign}>
-            {t('capturePermUnavailable')}
-          </Text>
-        ) : null}
-      </Card>
-
+      }
+    >
       {smsAvailable ? (
         <Card style={{ marginTop: spacing.md, gap: spacing.sm }}>
           <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-            <MaterialCommunityIcons name="message-text-outline" size={18} color={smsEnabled ? colors.positive : colors.primary} />
+            <Icon name="message-text-outline" size={18} color={smsEnabled ? colors.positive : colors.primary} />
             <Text weight="semibold" size={13} align={layout.textAlign} style={{ flex: 1 }}>{t(smsEnabled ? 'captureSmsOn' : 'captureSmsOff')}</Text>
           </View>
           <Text size={12} color={colors.inkSoft} align={layout.textAlign}>{t('captureSmsBody')}</Text>
           {!smsEnabled ? <Button label={t(smsBlocked ? 'captureSmsSettings' : 'captureSmsCta')} icon="message-text-outline" onPress={requestSms} /> : null}
-          {smsBlocked && !smsEnabled ? <Text size={11} color={colors.muted} align={layout.textAlign}>{t('captureSmsBlocked')}</Text> : null}
+          {smsBlocked && !smsEnabled ? <Text size={12} color={colors.muted} align={layout.textAlign}>{t('captureSmsBlocked')}</Text> : null}
         </Card>
       ) : null}
 
       {pending.length ? (
         <Card style={{ marginTop: spacing.md, gap: spacing.md }}>
           <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-            <MaterialCommunityIcons name="radar" size={18} color={colors.primary} />
+            <Icon name="radar" size={18} color={colors.primary} />
             <Text weight="semibold" size={14} style={{ flex: 1 }} align={layout.textAlign}>
               {t('capturePendingTitle')}
             </Text>
-            <Pressable onPress={refresh} hitSlop={8}>
-              <MaterialCommunityIcons name="refresh" size={18} color={colors.muted} />
+            <Pressable onPress={refresh} hitSlop={14} accessibilityRole="button" accessibilityLabel={t('refresh')}>
+              <Icon name="refresh" size={18} color={colors.muted} />
             </Pressable>
           </View>
           {pending.map((item) => (
@@ -138,21 +132,21 @@ export function Capture({ nav }: { nav: Nav }) {
                 <Text size={12} color={colors.inkSoft} align={layout.textAlign} numberOfLines={1}>
                   {item.merchant ?? t(`cat.${item.category}`)}
                 </Text>
-                <Text size={11} color={colors.faint} align={layout.textAlign}>
+                <Text size={12} color={colors.faint} align={layout.textAlign}>
                   {item.source} · {t(item.channel === 'sms' ? 'captureSmsLabel' : 'capturePushLabel')}
                   {item.card ? ` · ••${item.card}` : ''}
                 </Text>
               </View>
               <View style={{ flexDirection: layout.row, gap: spacing.sm }}>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('captureDiscard')} hitSlop={5} onPress={() => actions.ignoreCapture(item.id)} style={[styles.iconBtn, { borderColor: colors.border }]}>
-                  <MaterialCommunityIcons name="close" size={17} color={colors.muted} />
+                  <Icon name="close" size={17} color={colors.muted} />
                 </Pressable>
                 <Pressable
                   accessibilityRole="button" accessibilityLabel={t('captureReview')} hitSlop={5}
                   onPress={() => nav.go('capture-review', item.id)}
-                  style={[styles.iconBtn, { borderColor: colors.primary, backgroundColor: colors.primary }]}
+                  style={[styles.iconBtn, { borderColor: colors.primary, backgroundColor: colors.primaryButton }]}
                 >
-                  <MaterialCommunityIcons name="pencil-outline" size={17} color={colors.white} />
+                  <Icon name="pencil-outline" size={17} color={colors.onPrimary} />
                 </Pressable>
               </View>
             </View>
@@ -167,42 +161,16 @@ export function Capture({ nav }: { nav: Nav }) {
       )}
 
       {capturedHistory.length ? (
-        <Card style={{ marginTop: spacing.md, gap: spacing.md }}>
-          <Text weight="semibold" size={14} align={layout.textAlign}>{t('captureHistory')}</Text>
+        <Card padded={false} style={{ marginTop: spacing.md, paddingVertical: spacing.sm }}>
+          <Text weight="semibold" size={16} align={layout.textAlign} style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm }}>{t('captureHistory')}</Text>
           {capturedHistory.map((txn) => (
-            <Pressable key={txn.id} accessibilityRole="button" accessibilityLabel={`${t('editTxnTitle')}: ${txn.merchant || t(`cat.${txn.category}`)}`} onPress={() => nav.go('edit-txn', txn.id)}
-              style={[styles.captureRow, { flexDirection: layout.row, borderColor: colors.border }]}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text weight="semibold" size={14} align={layout.textAlign}>{txn.merchant || t(`cat.${txn.category}`)}</Text>
-                <Text size={11} color={colors.muted} align={layout.textAlign}>{dayLabel(txn.date, lang)} · {txn.pot || t('txnPersonal')}</Text>
-              </View>
-              <Text weight="semibold" size={13} color={txn.kind === 'income' ? colors.positive : colors.ink}>{txn.kind === 'income' ? '+' : '−'}{money(txn.amount, txn.currency)}</Text>
-              <MaterialCommunityIcons name="pencil-outline" size={17} color={colors.primary} />
-            </Pressable>
+            <TxnRow key={txn.id} txn={txn} onPress={() => nav.go('edit-txn', txn.id)} />
           ))}
         </Card>
       ) : null}
 
-      <Card style={{ marginTop: spacing.md, gap: spacing.sm, backgroundColor: colors.primaryFaint, borderColor: colors.primaryFaint }}>
-        <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-          <MaterialCommunityIcons name="information-outline" size={18} color={colors.primary} />
-          <Text weight="semibold" size={13} color={colors.primary}>
-            {t('captureHow')}
-          </Text>
-        </View>
-        <Text size={12} color={colors.inkSoft} align={layout.textAlign}>
-          {t('captureHowBody')}
-        </Text>
-        <View style={{ flexDirection: layout.row, gap: spacing.sm, flexWrap: 'wrap' }}>
-          <Chip label="EGP" icon="flag-outline" />
-          <Chip label="SAR" icon="flag-outline" />
-          <Chip label="AED" icon="flag-outline" />
-          <Chip label="EUR" icon="flag-outline" />
-        </View>
-      </Card>
-
       <Card style={{ marginTop: spacing.md, gap: spacing.md }}>
-        <Text weight="semibold" size={14} align={layout.textAlign}>
+        <Text weight="semibold" size={16} align={layout.textAlign}>
           {t('capturePaste')}
         </Text>
         <Field
@@ -230,7 +198,7 @@ export function Capture({ nav }: { nav: Nav }) {
       {parsed ? (
         <Card style={{ marginTop: spacing.md, gap: spacing.md }}>
           <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-            <MaterialCommunityIcons name="check-decagram-outline" size={18} color={colors.positive} />
+            <Icon name="check-decagram-outline" size={18} color={colors.positive} />
             <Text weight="semibold" size={13} color={colors.positive}>
               {t('captureFound')}
             </Text>
@@ -258,14 +226,29 @@ export function Capture({ nav }: { nav: Nav }) {
         </Card>
       ) : null}
 
-
-
-    </Screen>
+      <Card style={{ marginTop: spacing.md, gap: spacing.sm, backgroundColor: colors.primaryFaint, borderColor: colors.primaryFaint }}>
+        <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
+          <Icon name="information-outline" size={18} color={colors.primary} />
+          <Text weight="semibold" size={13} color={colors.primary}>
+            {t('captureHow')}
+          </Text>
+        </View>
+        <Text size={12} color={colors.inkSoft} align={layout.textAlign}>
+          {t('captureHowBody')}
+        </Text>
+        <View style={{ flexDirection: layout.row, gap: spacing.sm, flexWrap: 'wrap' }}>
+          <Chip label="EGP" />
+          <Chip label="SAR" />
+          <Chip label="AED" />
+          <Chip label="EUR" />
+        </View>
+      </Card>
+    </SubPage>
   );
 }
 
 const styles = themedStyles(() => StyleSheet.create({
   captureRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
-  iconBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
 
 }));

@@ -3,20 +3,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { AppState, BackHandler, Linking, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
-import {
-  Cairo_400Regular,
-  Cairo_500Medium,
-  Cairo_600SemiBold,
-  Cairo_700Bold,
-} from '@expo-google-fonts/cairo';
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from '@expo-google-fonts/inter';
+// One file each: the package index would bundle all nine weights.
+import { Alexandria_400Regular } from '@expo-google-fonts/alexandria/400Regular';
+import { Alexandria_500Medium } from '@expo-google-fonts/alexandria/500Medium';
+import { Alexandria_600SemiBold } from '@expo-google-fonts/alexandria/600SemiBold';
+import { Alexandria_800ExtraBold } from '@expo-google-fonts/alexandria/800ExtraBold';
 
 import { colors, setScheme, themedStyles, type Scheme } from './src/theme';
 import { StoreProvider, useStore } from './src/store';
@@ -25,8 +18,8 @@ import { ToastHost } from './src/components/ui';
 import { LockScreen } from './src/components/LockScreen';
 import { lockSupported, verifyDevice } from './src/lib/appLock';
 import { externalIntentActive } from './src/lib/externalIntent';
-import { ThemeSweep } from './src/components/ThemeSwitch';
-import { ScreenIn, motionAllowed, type Travel } from './src/components/motion';
+import { ThemeLayer } from './src/components/ThemeSwitch';
+import { ScreenIn, motionAllowed, setRecolouring, type Travel } from './src/components/motion';
 import { Splash, SplashBase } from './src/components/Splash';
 import { Onboarding } from './src/screens/Onboarding';
 import { Supplies } from './src/screens/Supplies';
@@ -34,6 +27,7 @@ import { Recurring } from './src/screens/Recurring';
 import { Calendar } from './src/screens/Calendar';
 import { Transactions } from './src/screens/Transactions';
 import { Home } from './src/screens/Home';
+import { Recap } from './src/screens/Recap';
 import { Reports } from './src/screens/Reports';
 import { Budgets } from './src/screens/Budgets';
 import { Settings } from './src/screens/Settings';
@@ -46,11 +40,12 @@ import { Ask } from './src/screens/Ask';
 import { Capture } from './src/screens/Capture';
 import { Receipt } from './src/screens/Receipt';
 import type { Nav, Route } from './src/nav';
+import type { CategoryId } from './src/lib/categories';
 
 const TAB_ROUTES: TabId[] = ['home', 'reports', 'budgets', 'settings'];
 
 /** How long the launch screen holds after the lock is passed. */
-const SPLASH_MS = 2200;
+const SPLASH_MS = 2700;
 /** Coming back from another activity sooner than this is still the same sitting. */
 const LOCK_GRACE_MS = 30_000;
 
@@ -61,31 +56,39 @@ try {
 }
 
 function Root() {
-  const { state, ready, actions, t, isRTL } = useStore();
+  const store = useStore();
+  const { state, ready, actions, t, isRTL } = store;
   const systemScheme = useColorScheme();
+  const insets = useSafeAreaInsets();
   const override = state.settings.theme ?? 'system';
   const scheme = override === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : override;
   // Resolve the palette before anything below renders.
   if (scheme !== undefined) setScheme(scheme);
-  const [sweep, setSweep] = useState<{ x: number; y: number; to: Scheme; theme: Scheme | 'system' } | null>(null);
+  // The palette being left, while the new one fades in over it.
+  const [leavingScheme, setLeavingScheme] = useState<Scheme | null>(null);
   const [stack, setStack] = useState<Route[]>(['home']);
 
   const [widgetLaunch,setWidgetLaunch]=useState(0);
   useEffect(()=>{if(ready&&Platform.OS==='android')refreshQuickAddWidget(state.settings.lang,override);},[ready,state.settings.lang,override,systemScheme]);
   useEffect(()=>{
     if(Platform.OS!=='android')return;
-    const open=(url:string|null|undefined)=>{if(url==='feloos://quick-add') {setStack(['home','add']);setWidgetLaunch(x=>x+1);}};
+    const open=(url:string|null|undefined)=>{if(url==='feloos://quick-add') {setAddCategory(undefined);setStack(['home','add']);setWidgetLaunch(x=>x+1);}};
     let active=true; void Linking.getInitialURL().then(url=>{if(active)open(url);}).catch(()=>{});
     const sub=Linking.addEventListener('url',({url})=>open(url));return()=>{active=false;sub.remove();};
   },[]);
   const [captureId, setCaptureId] = useState<string>();
+  const [recapMonth, setRecapMonth] = useState<string>();
+  const [addCategory, setAddCategory] = useState<CategoryId>();
   // Which way the next screen arrives from: deeper, back, or a sideways tab change.
   const travel = useRef<Travel>('tab');
   const go = useCallback((route: Route, id?: string) => {
     travel.current = 'forward';
     if (route === 'capture-review' || route === 'edit-txn') setCaptureId(id);
-    if(route==='add')setWidgetLaunch(0);
-    setStack((prev) => [...prev, route]);
+    if (route === 'recap') setRecapMonth(id);
+    if (route === 'add') { setWidgetLaunch(0); setAddCategory(id as CategoryId | undefined); }
+    // Speaking or photographing an expense takes the place of the empty form.
+    const replaces = route === 'voice' || route === 'receipt';
+    setStack((prev) => [...(replaces && prev[prev.length - 1] === 'add' ? prev.slice(0, -1) : prev), route]);
   }, []);
   const back = useCallback(() => {
     travel.current = 'back';
@@ -213,16 +216,21 @@ function Root() {
   if (phase === 'lock') return <LockScreen unlock={() => void unlock()} busy={lockBusy} showRetry={lockRetry} />;
   if (phase === 'splash') return <Splash />;
   const route = stack[stack.length - 1];
-  const setTheme: Nav['setTheme'] = (theme, event) => {
-    if (sweep) return;
+  const setTheme: Nav['setTheme'] = (theme) => {
+    if (leavingScheme) return;
     const to: Scheme = theme === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : theme;
     if (to === scheme || !motionAllowed()) {
       actions.setTheme(theme);
       return;
     }
-    setSweep({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, to, theme });
+    travel.current = 'tab';
+    setRecolouring(true);
+    setLeavingScheme(scheme);
+    actions.setTheme(theme);
   };
   const nav: Nav = { go, back, route, setTheme };
+  // These open with the mango panel, which runs up behind the status bar.
+  const mangoTop = !['reports', 'budgets', 'settings', 'voice', 'receipt'].includes(route);
   const isTab = TAB_ROUTES.includes(route as TabId);
 
   const screen = () => {
@@ -232,6 +240,8 @@ function Root() {
       case 'transactions': return <Transactions nav={nav} />;
       case 'reports':
         return <Reports nav={nav} />;
+      case 'recap':
+        return <Recap nav={nav} start={recapMonth} />;
       case 'budgets':
         return <Budgets nav={nav} />;
       case 'settings':
@@ -245,7 +255,7 @@ function Root() {
         return capture ? <AddTransaction key={capture.id} nav={nav} capture={capture} /> : <Capture nav={nav} />;
       }
       case 'add':
-        return <AddTransaction key={`add-${widgetLaunch}`} nav={nav} focusAmount={widgetLaunch>0} />;
+        return <AddTransaction key={`add-${widgetLaunch}`} nav={nav} startCategory={addCategory} />;
       case 'voice':
         return <Voice nav={nav} />;
       case 'goals':
@@ -268,56 +278,58 @@ function Root() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <View style={styles.container} key={scheme}>
-        <ScreenIn key={route} travel={travel.current} rtl={isRTL} style={{ flex: 1 }}>
-          {screen()}
-        </ScreenIn>
+    <View style={styles.safe}>
+      <StatusBar style={scheme === 'dark' && !mangoTop ? 'light' : 'dark'} />
+      {(leavingScheme && leavingScheme !== scheme ? [leavingScheme, scheme] : [scheme]).map((look) => (
+        <ThemeLayer
+          key={look}
+          store={store}
+          held={look !== scheme}
+          entering={leavingScheme !== null}
+          onEntered={() => {
+            setRecolouring(false);
+            setLeavingScheme(null);
+          }}
+        >
+          <View style={[styles.safe, { paddingBottom: insets.bottom }]}>
+            <View style={{ height: insets.top, backgroundColor: mangoTop ? colors.brand : colors.canvas }} />
+            <View style={[styles.container, mangoTop && { backgroundColor: colors.brand }]}>
+              <ScreenIn key={route} travel={travel.current} rtl={isRTL} style={{ flex: 1 }}>
+                {screen()}
+              </ScreenIn>
+            </View>
+            {isTab ? (
+              <TabBar
+                active={route as TabId}
+                onSelect={(tab) => {
+                  travel.current = 'tab';
+                  setStack([tab]);
+                }}
+                onAdd={() => go('add')}
+              />
+            ) : null}
+          </View>
+        </ThemeLayer>
+      ))}
+      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { bottom: insets.bottom }]}>
+        <ToastHost />
       </View>
-      {isTab ? (
-        <TabBar
-          active={route as TabId}
-          onSelect={(tab) => {
-            travel.current = 'tab';
-            setStack([tab]);
-          }}
-          onMic={() => go('voice')}
-        />
-      ) : null}
-      <ToastHost />
-      {sweep ? (
-        <ThemeSweep
-          x={sweep.x}
-          y={sweep.y}
-          to={sweep.to}
-          onCovered={() => {
-            travel.current = 'tab';
-            actions.setTheme(sweep.theme);
-          }}
-          onDone={() => setSweep(null)}
-        />
-      ) : null}
       {lockEnabled && !unlocked ? (
         <View style={[StyleSheet.absoluteFill, styles.lockOverlay]}>
           <LockScreen unlock={() => void unlock()} busy={lockBusy} showRetry={lockRetry} />
         </View>
       ) : null}
       {shutter ? <Splash leaving onGone={() => setShutter(false)} /> : null}
-    </SafeAreaView>
+    </View>
   );
 }
 
 export default function App() {
   const [fontsLoaded] = useFonts({
-    Cairo_400Regular,
-    Cairo_500Medium,
-    Cairo_600SemiBold,
-    Cairo_700Bold,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
+    Alexandria_400Regular,
+    Alexandria_500Medium,
+    Alexandria_600SemiBold,
+    Alexandria_800ExtraBold,
   });
 
   useEffect(() => {

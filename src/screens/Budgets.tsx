@@ -1,20 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import {
+import { AddTile,
   Button,
-  Card,
   CategoryBadge,
   EmptyState,
   Field,
   Header,
-  Progress,
   Screen,
   Sheet,
   Text,
   useLayout,
 } from '../components/ui';
+import { SummaryPanel } from '../components/SummaryPanel';
+import { Glass } from '../components/Glass';
+import { PressScale } from '../components/motion';
 import { useStore } from '../store';
 import { monthKey } from '../lib/dates';
 import { budgetUsage } from '../lib/selectors';
@@ -23,7 +24,7 @@ import type { Nav } from '../nav';
 import { convert } from '../lib/money';
 
 export function Budgets({ nav }: { nav: Nav }) {
-  const { state, t, money, actions } = useStore();
+  const { state, t, money, num, actions } = useStore();
   const layout = useLayout();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -70,62 +71,55 @@ export function Budgets({ nav }: { nav: Nav }) {
         <EmptyState icon="wallet-outline" title={t('noBudgets')} body={t('budgetsSub')} />
       ) : (
         <>
-          <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.sm }}>
-            <Text size={14} color={colors.muted} align={layout.textAlign}>
-              {t('remaining')}
-            </Text>
-            <Text weight="bold" size={32} align={layout.textAlign} color={totalSpent > totalLimit ? colors.danger : colors.ink}>
-              {money(totalLimit - totalSpent, undefined, { decimals: 0 })}
-            </Text>
-            <Progress value={totalLimit ? totalSpent / totalLimit : 0} color={totalSpent > totalLimit ? colors.danger : colors.primary} height={10} />
-            <Text size={13} color={colors.muted} align={layout.textAlign}>
-              {t('spent')} {money(totalSpent, undefined, { decimals: 0 })} {t('ofBudget', { amount: money(totalLimit, undefined, { decimals: 0 }) })}
-            </Text>
-          </View>
+          <SummaryPanel
+            id="budgets"
+            label={t('remaining')}
+            value={money(totalLimit - totalSpent, undefined, { decimals: 0 })}
+            danger={totalSpent > totalLimit}
+            note={`${t('spent')} ${money(totalSpent, undefined, { decimals: 0 })} ${t('ofBudget', { amount: money(totalLimit, undefined, { decimals: 0 }) })}`}
+          />
 
-          <Card padded={false}>
-            {usage.map((entry, index) => {
+          {/* Each budget is a glass: the juice is what is left to spend. */}
+          <View style={[styles.glasses, { flexDirection: layout.row }]}>
+            {usage.map((entry) => {
               const over = entry.ratio >= 1;
               const warn = entry.ratio >= (entry.budget.alertAt ?? 80) / 100;
-              const tone = over ? colors.danger : warn ? colors.warn : colors.primary;
               return (
-                <Pressable
-                  key={entry.budget.id}
-                  onPress={() => openEdit(entry.budget.id)}
-                  accessibilityRole="button"
-                  style={[styles.entry, { flexDirection: layout.row }, index > 0 && styles.entryLine]}
-                >
-                  <CategoryBadge
-                    icon={categoryIcon(entry.budget.category) as never}
-                    color={categoryColor(entry.budget.category)}
-                    tint={categoryTint(entry.budget.category)}
-                  />
-                  <View style={{ flex: 1, gap: spacing.sm }}>
-                    <View style={{ flexDirection: layout.row, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-                      <Text weight="semibold" size={15} align={layout.textAlign} style={{ flex: 1 }} numberOfLines={1}>
+                <PressScale key={entry.budget.id} onPress={() => openEdit(entry.budget.id)} style={styles.glassSlot}>
+                  <Glass left={1 - entry.ratio} color={categoryTint(entry.budget.category)} style={[styles.glass, over && { backgroundColor: colors.dangerSoft }]}>
+                    <View style={{ alignItems: layout.start }}>
+                      <CategoryBadge icon={categoryIcon(entry.budget.category)} color={categoryColor(entry.budget.category)} size={46} />
+                    </View>
+                    <View style={{ gap: 2 }}>
+                      <Text weight="medium" size={14} align={layout.textAlign} numberOfLines={1}>
                         {t(`cat.${entry.budget.category}` as 'cat.food')}
                       </Text>
-                      <Text size={13} weight="medium" color={over || warn ? tone : colors.muted}>
-                        {over
-                          ? t('overBy', { amount: money(Math.abs(entry.remaining), undefined, { decimals: 0 }) })
-                          : `${t('remaining')} ${money(entry.remaining, undefined, { decimals: 0 })}`}
+                      <Text weight="bold" size={22} align={layout.textAlign} numberOfLines={1} adjustsFontSizeToFit color={over ? colors.danger : colors.ink}>
+                        {money(Math.abs(entry.remaining), undefined, { decimals: 0 })}
                       </Text>
+                      <View style={{ flexDirection: layout.row, alignItems: 'center', gap: 4 }}>
+                        {over || warn ? <Icon name="alert-outline" size={14} color={over ? colors.danger : colors.ink} /> : null}
+                        <Text size={12} align={layout.textAlign} numberOfLines={1} color={over ? colors.danger : colors.inkSoft} style={{ flex: 1 }}>
+                          {over ? t('overBudgetTitle') : `${t('remaining')} ${t('ofBudget', { amount: num(entry.limit, 0) })}`}
+                        </Text>
+                      </View>
                     </View>
-                    <Progress value={entry.ratio} color={tone} height={6} />
-                  </View>
-                </Pressable>
+                  </Glass>
+                </PressScale>
               );
             })}
-          </Card>
+            {/* An empty glass waiting to be filled. */}
+            <View style={styles.glassSlot}><AddTile label={t('addBudget')} onPress={openNew} height={190} /></View>
+          </View>
         </>
       )}
 
-      <Button label={t('addBudget')} icon="plus" variant="soft" onPress={openNew} style={{ marginTop: spacing.lg }} />
+      {usage.length === 0 ? <Button label={t('addBudget')} icon="plus" onPress={openNew} style={{ marginTop: spacing.lg }} /> : null}
 
       <Sheet
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        title={editing ? t('editBudget') : t('addBudget')}
+        title={editing ? t('editBudget') : t('addBudget')} icon="wallet-outline"
         footer={
           <View style={{ gap: spacing.sm }}>
             <Button label={t('save')} onPress={submit} />
@@ -157,8 +151,8 @@ export function Budgets({ nav }: { nav: Nav }) {
                     onPress={() => setCategory(cat.id)}
                     style={[styles.gridItem, active && { borderColor: colors.primary, backgroundColor: colors.primaryFaint }]}
                   >
-                    <MaterialCommunityIcons name={cat.icon as never} size={18} color={categoryColor(cat.id)} />
-                    <Text size={10} align="center" numberOfLines={1} color={active ? colors.primary : colors.inkSoft}>
+                    <CategoryBadge icon={cat.icon} color={categoryColor(cat.id)} size={34} />
+                    <Text size={12} align="center" numberOfLines={1} color={active ? colors.primary : colors.inkSoft}>
                       {t(`cat.${cat.id}` as 'cat.food')}
                     </Text>
                   </Pressable>
@@ -194,17 +188,6 @@ export function Budgets({ nav }: { nav: Nav }) {
               })}
             </View>
           </View>
-          {editing ? (
-            <Button
-              label={t('delete')}
-              variant="danger"
-              icon="trash-can-outline"
-              onPress={() => {
-                actions.removeBudget(editing);
-                setSheetOpen(false);
-              }}
-            />
-          ) : null}
         </View>
       </Sheet>
       <Sheet
@@ -237,13 +220,14 @@ export function Budgets({ nav }: { nav: Nav }) {
 }
 
 const styles = themedStyles(() => StyleSheet.create({
-  entry: { alignItems: 'center', gap: spacing.md, padding: spacing.lg },
-  entryLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  glasses: { flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md, marginTop: spacing.md },
+  glassSlot: { width: '48.3%' },
+  glass: { height: 190, padding: spacing.lg, justifyContent: 'space-between' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   gridItem: {
     width: '23%',
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.card,
     alignItems: 'center',
@@ -255,7 +239,7 @@ const styles = themedStyles(() => StyleSheet.create({
     flex: 1,
     height: 42,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1.5,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',

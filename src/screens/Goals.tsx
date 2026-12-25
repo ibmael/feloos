@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing, themedStyles } from '../theme';
-import { Button, Card, EmptyState, Field, Header, Progress, Screen, Sheet, Text, useLayout } from '../components/ui';
-import { Donut } from '../components/charts';
+import { StyleSheet, View } from 'react-native';
+import { Icon } from '../components/Icon';
+import { colors, spacing } from '../theme';
+import { AddTile, Button, EmptyState, Field, IconButton, Sheet, Text, useLayout } from '../components/ui';
+import { Glass } from '../components/Glass';
+import { SummaryText } from '../components/SummaryPanel';
 import { useStore } from '../store';
+import { toBase } from '../lib/selectors';
+import { SubPage } from '../components/SubPage';
 import type { Nav } from '../nav';
 
 export function Goals({ nav }: { nav: Nav }) {
@@ -15,6 +18,9 @@ export function Goals({ nav }: { nav: Nav }) {
   const [target, setTarget] = useState('');
   const [contributeTo, setContributeTo] = useState<string | null>(null);
   const [contributeAmount, setContributeAmount] = useState('');
+
+  const savedTotal = state.goals.reduce((sum, goal) => sum + toBase(state, goal.saved, goal.currency), 0);
+  const targetTotal = state.goals.reduce((sum, goal) => sum + toBase(state, goal.target, goal.currency), 0);
 
   const submitGoal = () => {
     const value = Number(target.replace(/[^\d.]/g, ''));
@@ -34,71 +40,65 @@ export function Goals({ nav }: { nav: Nav }) {
   };
 
   return (
-    <Screen>
-      <Header title={t('goalsTitle')} subtitle={t('goalsSub')} onBack={nav.back} large />
+    <SubPage
+      id="goals"
+      title={t('goalsTitle')}
+      onBack={nav.back}
+      hero={
+        <SummaryText
+          label={t('goalsSaved')}
+          value={money(savedTotal, undefined, { decimals: 0 })}
+          note={state.goals.length ? t('ofBudget', { amount: money(targetTotal, undefined, { decimals: 0 }) }) : t('goalsSub')}
+        />
+      }
+    >
 
       {state.goals.length === 0 ? (
         <EmptyState icon="target" title={t('noGoals')} />
       ) : (
         <View style={{ gap: spacing.md }}>
+          {/* A goal is a glass that fills up as money goes in. */}
           {state.goals.map((goal) => {
             const ratio = goal.target ? Math.min(1, goal.saved / goal.target) : 0;
             const done = goal.saved >= goal.target;
             return (
-              <Card key={goal.id} style={{ gap: spacing.md }}>
-                <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.lg }}>
-                  <Donut
-                    slices={
-                      done
-                        ? [{ value: 1, color: colors.positive }]
-                        : [
-                            { value: Math.max(goal.saved, 0.0001), color: colors.primary },
-                            { value: Math.max(goal.target - goal.saved, 0.0001), color: colors.border },
-                          ]
-                    }
-                    size={64}
-                    thickness={7}
-                  />
+              <Glass key={goal.id} left={ratio} color={done ? colors.positiveSoft : colors.primarySoft} style={styles.goal}>
+                <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <View style={{ flexDirection: layout.row, alignItems: 'center', gap: 6 }}>
-                      <MaterialCommunityIcons name="target" size={15} color={colors.primary} />
-                      <Text weight="semibold" size={15} align={layout.textAlign} numberOfLines={1} style={{ flex: 1 }}>
-                        {goal.name}
-                      </Text>
-                    </View>
-                    <Text size={12} color={colors.muted} align={layout.textAlign}>
-                      {money(goal.saved, goal.currency, { decimals: 0 })} / {money(goal.target, goal.currency, { decimals: 0 })}
+                    <Text weight="semibold" size={17} align={layout.textAlign} numberOfLines={1}>
+                      {goal.name}
                     </Text>
-                    <Text size={11} color={done ? colors.positive : colors.faint} weight="medium" align={layout.textAlign}>
-                      {done ? t('goalReached') : `${num(Math.round(ratio * 100), 0)}%`}
+                    <Text size={13} color={colors.inkSoft} align={layout.textAlign}>
+                      {money(goal.saved, goal.currency, { decimals: 0 })} {t('ofBudget', { amount: money(goal.target, goal.currency, { decimals: 0 }) })}
                     </Text>
                   </View>
+                  <Text weight="bold" size={30} color={done ? colors.positive : colors.ink}>
+                    {num(Math.floor(ratio * 100), 0)}%
+                  </Text>
                 </View>
-                <Progress value={ratio} color={done ? colors.positive : colors.primary} />
-                <View style={{ flexDirection: layout.row, gap: spacing.sm }}>
-                  <Button
-                    label={t('contribute')}
-                    variant="soft"
-                    icon="plus"
-                    onPress={() => setContributeTo(goal.id)}
-                    style={{ flex: 1 }}
-                  />
-                  <Pressable onPress={() => actions.removeGoal(goal.id)} style={styles.deleteBtn} hitSlop={6}>
-                    <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors.danger} />
-                  </Pressable>
+                <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
+                  {done ? (
+                    <View style={{ flex: 1, flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
+                      <Icon name="check-circle" weight="fill" size={22} color={colors.positive} />
+                      <Text weight="semibold" size={15} color={colors.positive}>{t('goalReached')}</Text>
+                    </View>
+                  ) : (
+                    <Button label={t('contribute')} icon="plus" onPress={() => setContributeTo(goal.id)} style={{ flex: 1 }} />
+                  )}
+                  <IconButton icon="trash-can-outline" color={colors.danger} onPress={() => actions.removeGoal(goal.id)} accessibilityLabel={t('removeNamed', { name: goal.name })} />
                 </View>
-              </Card>
+              </Glass>
             );
           })}
         </View>
       )}
 
-      <Button label={t('addGoal')} icon="plus" onPress={() => setSheetOpen(true)} style={{ marginTop: spacing.lg }} />
+      <View style={{ marginTop: spacing.md }}><AddTile label={t('addGoal')} onPress={() => setSheetOpen(true)} /></View>
 
       <Sheet
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        title={t('addGoal')}
+        title={t('addGoal')} icon="target"
         footer={<Button label={t('save')} onPress={submitGoal} />}
       >
         <View style={{ gap: spacing.lg }}>
@@ -116,7 +116,7 @@ export function Goals({ nav }: { nav: Nav }) {
       <Sheet
         visible={Boolean(contributeTo)}
         onClose={() => setContributeTo(null)}
-        title={t('contribute')}
+        title={t('contribute')} icon="cash"
         footer={<Button label={t('save')} onPress={submitContribution} />}
       >
         <Field
@@ -127,17 +127,8 @@ export function Goals({ nav }: { nav: Nav }) {
           autoFocus
         />
       </Sheet>
-    </Screen>
+    </SubPage>
   );
 }
 
-const styles = themedStyles(() => StyleSheet.create({
-  deleteBtn: {
-    width: 48,
-    height: 50,
-    borderRadius: radius.md,
-    backgroundColor: colors.dangerSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-}));
+const styles = StyleSheet.create({ goal: { minHeight: 164, padding: spacing.lg, justifyContent: 'space-between', gap: spacing.lg } });

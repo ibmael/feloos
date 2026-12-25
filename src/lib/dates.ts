@@ -69,6 +69,27 @@ export function dayLabel(iso: string, lang: Lang, today = new Date()): string {
   return `${day} ${date.getDate()}`;
 }
 
+/** A stored 24-hour time as people say it: 20:00 is 8:00 PM. */
+export function timeLabel(time: string, lang: Lang): string {
+  const [hours, minutes] = time.split(':').map(Number);
+  const half = hours < 12 ? (lang === 'ar' ? 'ص' : 'AM') : lang === 'ar' ? 'م' : 'PM';
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${half}`;
+}
+
+/** How long ago, in days, as people say it. */
+export function daysAgo(days: number, lang: Lang): string {
+  if (days <= 0) return lang === 'ar' ? 'النهاردة' : 'today';
+  if (days === 1) return lang === 'ar' ? 'امبارح' : 'yesterday';
+  if (lang === 'en') return `${days} days ago`;
+  if (days === 2) return 'من يومين';
+  return `من ${days} ${days % 100 >= 3 && days % 100 <= 10 ? 'أيام' : 'يوم'}`;
+}
+
+/** The day and its month, for a date that can be far from today. */
+export function dayMonth(iso: string, lang: Lang): string {
+  return `${fromISO(iso).getDate()} ${monthName(monthKey(iso), lang)}`;
+}
+
 export function shortDate(iso: string): string {
   const d = fromISO(iso);
   return `${`${d.getDate()}`.padStart(2, '0')}/${`${d.getMonth() + 1}`.padStart(2, '0')}`;

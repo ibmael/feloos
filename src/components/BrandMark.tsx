@@ -8,8 +8,6 @@ import { colors } from '../theme';
  * The PNG icons in /assets are rendered from the same numbers.
  */
 export const MARK_PATH = 'M78 62 H66 A12 12 0 1 1 78 50 V66 Q78 80 64 80 H34 Q20 80 20 66 V58';
-/** Slightly longer than the path itself, so a full offset hides all of it. */
-export const MARK_LENGTH = 176;
 export const MARK_STROKE = 9.5;
 export const COIN = { cx: 66, cy: 21, r: 8.5 } as const;
 
@@ -22,7 +20,7 @@ export function Coin() {
   );
 }
 
-export function BrandMark({ size = 96, color = colors.white }: { size?: number; color?: string }) {
+export function BrandMark({ size = 96, color = colors.onBrand }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Path d={MARK_PATH} stroke={color} strokeWidth={MARK_STROKE} strokeLinecap="round" strokeLinejoin="round" fill="none" />

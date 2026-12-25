@@ -28,6 +28,22 @@ export function motionAllowed(): boolean {
   return !reduceMotion;
 }
 
+let recolouring = false;
+
+/** On while the same screen is being rebuilt in the other palette. */
+export function setRecolouring(value: boolean): void {
+  recolouring = value;
+}
+
+export function isRecolouring(): boolean {
+  return recolouring;
+}
+
+/** Whether something arriving now should move. A screen that only changes colour arrives in place. */
+function entrances(): boolean {
+  return !reduceMotion && !recolouring;
+}
+
 /** Small rise and a hint of fade as an element mounts. Safe if it never runs. */
 export function FadeIn({
   children,
@@ -40,10 +56,10 @@ export function FadeIn({
   offset?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const progress = useRef(new Animated.Value(entrances() ? 0 : 1)).current;
 
   useEffect(() => {
-    if (!motionAllowed()) {
+    if (!entrances()) {
       progress.setValue(1);
       return;
     }
@@ -79,6 +95,84 @@ export function FadeIn({
   );
 }
 
+/** Springs up to size, for a badge or a tick that has just appeared. Give it a new `key` to play again. */
+export function PopIn({ children, delay = 0, from = 0.6, style }: { children: React.ReactNode; delay?: number; from?: number; style?: StyleProp<ViewStyle> }) {
+  const scale = useRef(new Animated.Value(entrances() ? from : 1)).current;
+  useEffect(() => {
+    if (!entrances()) return;
+    const animation = Animated.spring(scale, { toValue: 1, delay, damping: 11, stiffness: 210, mass: 0.7, useNativeDriver: true });
+    animation.start();
+    const safety = setTimeout(() => scale.setValue(1), delay + 1100);
+    return () => {
+      clearTimeout(safety);
+      animation.stop();
+    };
+  }, [scale, delay]);
+  return <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>;
+}
+
+/** A wash of colour behind something new, gone in a moment. */
+export function Glow({ color, children }: { color: string; children: React.ReactNode }) {
+  const wash = useRef(new Animated.Value(entrances() ? 1 : 0)).current;
+  useEffect(() => {
+    if (!entrances()) return;
+    const animation = Animated.timing(wash, { toValue: 0, delay: 500, duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: true });
+    animation.start();
+    const safety = setTimeout(() => wash.setValue(0), 2100);
+    return () => {
+      clearTimeout(safety);
+      animation.stop();
+    };
+  }, [wash]);
+  return (
+    <View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: wash }]} />
+      {children}
+    </View>
+  );
+}
+
+/** The last value each figure showed, kept while its screen is away. */
+const seen = new Map<string, number>();
+
+/**
+ * How much a figure just moved: the difference lifts off it and fades. It also plays on
+ * the way back to a screen, so an expense saved elsewhere is seen leaving the balance.
+ */
+export function ChangeFloat({ id, value, format, textStyle, style }: { id: string; value: number; format: (change: number) => string; textStyle?: object; style?: StyleProp<ViewStyle> }) {
+  const [change, setChange] = useState<number | null>(null);
+  const lift = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const before = seen.get(id);
+    seen.set(id, value);
+    if (before === undefined || Math.abs(before - value) < 0.5 || !motionAllowed()) return;
+    setChange(value - before);
+    lift.setValue(0);
+    const animation = Animated.timing(lift, { toValue: 1, delay: 150, duration: 1500, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    animation.start();
+    const done = setTimeout(() => setChange(null), 1750);
+    return () => {
+      clearTimeout(done);
+      animation.stop();
+    };
+  }, [id, value, lift]);
+  if (change === null) return null;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        style,
+        {
+          opacity: lift.interpolate({ inputRange: [0, 0.1, 0.65, 1], outputRange: [0, 1, 1, 0] }),
+          transform: [{ translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [16, -20] }) }],
+        },
+      ]}
+    >
+      <Animated.Text style={textStyle}>{format(change)}</Animated.Text>
+    </Animated.View>
+  );
+}
+
 export type Travel = 'forward' | 'back' | 'tab';
 
 /**
@@ -96,12 +190,12 @@ export function ScreenIn({
   rtl: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const progress = useRef(new Animated.Value(motionAllowed() ? 0 : 1)).current;
+  const progress = useRef(new Animated.Value(entrances() ? 0 : 1)).current;
   // Fixed at mount: the direction belongs to this arrival, not to later renders.
   const from = useRef(travel === 'tab' ? 0 : 36 * (travel === 'forward' ? 1 : -1) * (rtl ? -1 : 1)).current;
 
   useEffect(() => {
-    if (!motionAllowed()) return;
+    if (!entrances()) return;
     const animation = Animated.timing(progress, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     animation.start();
     const safety = setTimeout(() => progress.setValue(1), 600);
@@ -131,9 +225,9 @@ export function ScreenIn({
 
 /** A chart column that rises from its baseline. It keeps its real height in layout. */
 export function GrowBar({ delay = 0, style }: { delay?: number; style?: StyleProp<ViewStyle> }) {
-  const grow = useRef(new Animated.Value(motionAllowed() ? 0 : 1)).current;
+  const grow = useRef(new Animated.Value(entrances() ? 0 : 1)).current;
   useEffect(() => {
-    if (!motionAllowed()) return;
+    if (!entrances()) return;
     const animation = Animated.timing(grow, { toValue: 1, delay, duration: 480, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     animation.start();
     const safety = setTimeout(() => grow.setValue(1), delay + 900);
@@ -151,9 +245,9 @@ export function GrowBar({ delay = 0, style }: { delay?: number; style?: StylePro
 
 /** Runs 0 to 1 once on mount, for drawings that need the number itself. */
 export function useReveal(duration = 700): number {
-  const [progress, setProgress] = useState(motionAllowed() ? 0 : 1);
+  const [progress, setProgress] = useState(entrances() ? 0 : 1);
   useEffect(() => {
-    if (!motionAllowed()) {
+    if (!entrances()) {
       setProgress(1);
       return;
     }
@@ -231,12 +325,13 @@ export function PressScale({
   );
 }
 
-/** Intros already played since the app opened, so a balance only counts up once. */
-const introduced = new Set<string>();
+/** What each introduced number last showed, so it counts from zero once and from there on. */
+const introduced = new Map<string, number>();
 
 /**
  * Counts a number to its new value over ~220 ms. With `intro`, the first time that
- * key appears after a launch it counts up from zero, a little slower.
+ * key appears after a launch it counts up from zero, and when its screen comes back it
+ * carries on from the last value shown; both a little slower.
  */
 export function CountUp({
   value,
@@ -249,9 +344,10 @@ export function CountUp({
   textStyle?: object;
   intro?: string;
 }) {
-  const introducing = useRef(intro !== undefined && !introduced.has(intro) && motionAllowed());
-  const [shown, setShown] = useState(introducing.current ? 0 : value);
-  const from = useRef(introducing.current ? 0 : value);
+  const first = intro !== undefined && motionAllowed() ? introduced.get(intro) ?? 0 : value;
+  const from = useRef(first);
+  const introducing = useRef(from.current !== value);
+  const [shown, setShown] = useState(first);
   const frame = useRef<number | null>(null);
 
   useEffect(() => {
@@ -264,7 +360,7 @@ export function CountUp({
     const initial = from.current;
     const duration = introducing.current ? 900 : 220;
     introducing.current = false;
-    if (intro !== undefined) introduced.add(intro);
+    if (intro !== undefined) introduced.set(intro, value);
     const step = () => {
       const t = Math.min(1, (Date.now() - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
@@ -298,11 +394,11 @@ export function AnimatedBar({
   rtl?: boolean;
 }) {
   const target = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
-  const [shown, setShown] = useState(motionAllowed() ? 0 : target);
+  const [shown, setShown] = useState(entrances() ? 0 : target);
   const frame = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!motionAllowed()) {
+    if (!entrances()) {
       setShown(target);
       return;
     }

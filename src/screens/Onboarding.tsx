@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, shadow, spacing, themedStyles } from '../theme';
+import { Icon } from '../components/Icon';
+import { colors, radius, spacing, themedStyles } from '../theme';
 import { Button, Card, CountryBadge, Field, Text, useLayout } from '../components/ui';
 import { BrandMark } from '../components/BrandMark';
+import { BrandPanel } from '../components/Rosette';
 import { FadeIn } from '../components/motion';
 import { useStore } from '../store';
 import { CURRENCIES, COUNTRIES, currencyForCountry, type CountryCode, type CurrencyCode } from '../lib/money';
@@ -58,9 +59,9 @@ export function Onboarding() {
         <FadeIn key={step} offset={14} style={styles.body}>
         {step === 0 ? (
           <View style={{ gap: spacing.lg }}>
-            <View style={styles.logo}>
-              <BrandMark size={56} />
-            </View>
+            <BrandPanel id="welcome" rtl={layout.isRTL} style={styles.logo}>
+              <BrandMark size={128} />
+            </BrandPanel>
             <View style={{ gap: spacing.sm }}>
               <Text weight="bold" size={26} align={layout.textAlign} style={{ lineHeight: 34 }}>
                 {t('obWelcome')}
@@ -131,7 +132,7 @@ export function Onboarding() {
                             {lang === 'ar' ? meta.ar : meta.en} · {meta.code}
                           </Text>
                         </View>
-                        {active ? <MaterialCommunityIcons name="check-circle" size={20} color={colors.primary} /> : null}
+                        {active ? <Icon name="check-circle" weight="fill" size={20} color={colors.primary} /> : null}
                       </View>
                     </Card>
                   </Pressable>
@@ -161,7 +162,7 @@ export function Onboarding() {
             />
             <Card style={{ backgroundColor: colors.primaryFaint }}>
               <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
-                <MaterialCommunityIcons name="shield-check-outline" size={22} color={colors.primary} />
+                <Icon name="shield-check-outline" size={22} color={colors.primary} />
                 <Text size={13} color={colors.inkSoft} align={layout.textAlign} style={{ flex: 1 }}>
                   {t('dataLocalBody')}
                 </Text>
@@ -188,7 +189,7 @@ export function Onboarding() {
               ].map((item) => (
                 <View key={item.label} style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
                   <View style={styles.bullet}>
-                    <MaterialCommunityIcons name={item.icon} size={16} color={colors.primary} />
+                    <Icon name={item.icon} size={16} color={colors.primary} />
                   </View>
                   <Text size={14} color={colors.inkSoft}>
                     {item.label}
@@ -209,7 +210,7 @@ export function Onboarding() {
               label={step === 3 ? t('obReady') : t('next')}
               onPress={() => (step === 3 ? finish() : setStep(step + 1))}
               style={{ flex: 2 }}
-              icon={step === 3 ? 'arrow-right' : undefined}
+              icon={step === 3 ? 'check' : undefined}
             />
           </View>
       </ScrollView>
@@ -223,19 +224,15 @@ const styles = themedStyles(() => StyleSheet.create({
   progressRow: { flexDirection: 'row', gap: 6 },
   progressDot: { height: 4, borderRadius: 2 },
   logo: {
-    width: 76,
-    height: 76,
-    borderRadius: 22,
-    backgroundColor: colors.brand,
+    height: 220,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow,
   },
   langCard: {
     flex: 1,
     padding: spacing.md,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.card,
     gap: 2,

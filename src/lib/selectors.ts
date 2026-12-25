@@ -253,27 +253,126 @@ export interface MonthProjection {
 }
 
 /**
- * Money on hand minus every expense rule still due before this month ends. A rule with
- * no amount is never guessed at: it is returned as uncounted so the screen can say so.
+ * Money on hand minus every bill not paid yet that falls due by the end of this month:
+ * the late ones, which are still owed, and each week of a weekly one. A rule with no
+ * amount is never guessed at: it is returned as uncounted so the screen can say so.
  */
-export function monthProjection(state: AppState): MonthProjection {
-  const today = isoDate(new Date());
-  const month = monthKey(new Date());
+export function monthProjection(state: AppState, now = new Date()): MonthProjection {
+  const today = isoDate(now);
+  const end = isoDate(monthRange(monthKey(now)).end);
   const counted: UpcomingBill[] = [];
   const uncounted: RecurringRule[] = [];
   for (const rule of state.recurring) {
     if (rule.kind !== 'expense') continue;
-    const due = occurrence(rule.anchor, rule.frequency, rule.nextIndex);
-    if (due < today || !due.startsWith(month)) continue;
+    let due = occurrence(rule.anchor, rule.frequency, rule.nextIndex);
+    if (due > end) continue;
     if (!(rule.amount > 0)) { uncounted.push(rule); continue; }
-    counted.push({
-      rule,
-      due,
-      daysAway: Math.round((fromISO(due).getTime() - fromISO(today).getTime()) / 86_400_000),
-      amount: toBase(state, rule.amount, rule.currency),
-    });
+    const amount = toBase(state, rule.amount, rule.currency);
+    for (let index = rule.nextIndex; due <= end; due = occurrence(rule.anchor, rule.frequency, ++index)) {
+      counted.push({ rule, due, daysAway: Math.round((fromISO(due).getTime() - fromISO(today).getTime()) / 86_400_000), amount });
+    }
   }
   counted.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
   const projected = counted.reduce((sum, bill) => sum - bill.amount, netWorth(state));
   return { projected, counted, uncounted };
+}
+
+/** The counted bills with one line per rule, for a sentence that lists them. */
+export function billsByRule(counted: UpcomingBill[]): { title: string; amount: number; times: number }[] {
+  const rules = new Map<string, { title: string; amount: number; times: number }>();
+  for (const { rule, amount } of counted) {
+    const line = rules.get(rule.id) ?? { title: rule.title, amount: 0, times: 0 };
+    rules.set(rule.id, { ...line, amount: line.amount + amount, times: line.times + 1 });
+  }
+  return [...rules.values()];
+}
+
+export interface MonthRecap {
+  month: string;
+  previous: string;
+  /** The month is still going, so it is held against the same days of the one before. */
+  soFar: boolean;
+  spent: number;
+  /** Spent in the month before, or in the same days of it. */
+  before: number;
+  income: number;
+  count: number;
+  top: CategorySlice;
+  day: { date: string; amount: number };
+  place?: PlaceSlice;
+  /** The category that went up the most, when there is a month to compare with. */
+  grew?: { category: CategoryId; by: number };
+}
+
+/** Null when nothing was spent in the month. */
+export function monthRecap(state: AppState, month: string, now = new Date()): MonthRecap | null {
+  const range = monthRange(month);
+  const soFar = month === monthKey(now);
+  const previous = monthKey(new Date(range.start.getFullYear(), range.start.getMonth() - 1, 1));
+  const past = monthRange(previous);
+  if (soFar) {
+    range.end = now;
+    past.end = new Date(past.start.getFullYear(), past.start.getMonth(), Math.min(now.getDate(), past.end.getDate()));
+  }
+  const slices = byCategory(state, range);
+  if (!slices.length) return null;
+  const before = spendTotal(state, past);
+  const old = new Map(byCategory(state, past).map((slice) => [slice.category, slice.amount]));
+  const rise = slices
+    .filter((slice) => slice.category !== 'other')
+    .map((slice) => ({ category: slice.category, by: slice.amount - (old.get(slice.category) ?? 0) }))
+    .sort((a, b) => b.by - a.by)[0];
+  return {
+    month,
+    previous,
+    soFar,
+    spent: spendTotal(state, range),
+    before,
+    income: incomeTotal(state, range),
+    count: txnsIn(state, range).length,
+    // A named category says more than "other", so that one leads only when it is alone.
+    top: slices.find((slice) => slice.category !== 'other') ?? slices[0],
+    day: dailySeries(state, range).reduce((most, day) => (day.amount > most.amount ? day : most)),
+    place: topPlaces(state, range, 1)[0],
+    grew: before > 0 && rise && rise.by >= 1 ? rise : undefined,
+  };
+}
+
+export interface DailyAllowance {
+  /** What is left of the month's budgets, shared over the days still to come. */
+  amount: number;
+  /** How far past the budgets the month already is, or 0. */
+  over: number;
+}
+
+/** Null when there is no budget to share out. */
+export function dailyAllowance(state: AppState, now = new Date()): DailyAllowance | null {
+  const limit = monthBudgetTotal(state);
+  if (limit <= 0) return null;
+  const left = limit - spendTotal(state, monthRange(monthKey(now)));
+  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  // Never more than he actually has.
+  return { amount: Math.max(0, Math.min(left, netWorth(state))) / days, over: Math.max(0, -left) };
+}
+
+const COMMON: CategoryId[] = ['food', 'groceries', 'transport', 'fuel', 'bills', 'shopping', 'health'];
+
+/** The spending categories used most lately, topped up with the common ones. */
+export function frequentCategories(state: AppState, count: number): CategoryId[] {
+  const since = isoDate(new Date(Date.now() - 90 * 86_400_000));
+  const uses = new Map<CategoryId, number>();
+  for (const txn of state.txns) {
+    if (txn.kind === 'expense' && txn.category !== 'other' && txn.date >= since) uses.set(txn.category, (uses.get(txn.category) ?? 0) + 1);
+  }
+  const used = [...uses.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  return [...new Set([...used, ...COMMON])].slice(0, count);
+}
+
+/** Amounts recorded more than once in a category and currency, most used first. */
+export function usualAmounts(state: AppState, category: CategoryId, currency: CurrencyCode, count = 4): number[] {
+  const uses = new Map<number, number>();
+  for (const txn of state.txns) {
+    if (txn.category === category && txn.currency === currency) uses.set(txn.amount, (uses.get(txn.amount) ?? 0) + 1);
+  }
+  return [...uses.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, count).map(([amount]) => amount);
 }

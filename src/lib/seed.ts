@@ -10,9 +10,9 @@ export function buildAccounts(country: CountryCode, base: CurrencyCode): Account
   const bank = country === 'DE' ? 'N26' : country === 'SA' ? 'Al Rajhi' : country === 'AE' ? 'Emirates NBD' : 'CIB';
   const wallet = country === 'DE' ? 'PayPal' : country === 'SA' ? 'STC Pay' : country === 'AE' ? 'e& money' : 'Vodafone Cash';
   return [
-    { id: 'acc_bank', name: bank, kind: 'bank', currency: base, opening: 0, color: '#0E7490' },
-    { id: 'acc_cash', name: 'Cash', kind: 'cash', currency: base, opening: 0, color: '#5B7FD4' },
-    { id: 'acc_wallet', name: wallet, kind: 'wallet', currency: base, opening: 0, color: '#C2607E' },
+    { id: 'acc_bank', name: bank, kind: 'bank', currency: base, opening: 0, color: '#0E7A45' },
+    { id: 'acc_cash', name: 'Cash', kind: 'cash', currency: base, opening: 0, color: '#2E7DE0' },
+    { id: 'acc_wallet', name: wallet, kind: 'wallet', currency: base, opening: 0, color: '#E84F93' },
   ];
 }
 

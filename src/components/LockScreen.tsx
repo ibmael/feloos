@@ -3,6 +3,7 @@ import { Animated, Easing, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { BrandMark } from './BrandMark';
 import { motionAllowed } from './motion';
+import { Rosette } from './Rosette';
 import { Button, Text } from './ui';
 import { colors, spacing } from '../theme';
 import { useStore } from '../store';
@@ -43,8 +44,9 @@ export function LockScreen({ unlock, busy, showRetry }: { unlock: () => void; bu
   }, [rise, scale, glow]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', padding: spacing.xl }}>
-      <StatusBar style="light" />
+    <View style={{ flex: 1, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, overflow: 'hidden' }}>
+      <StatusBar style="dark" />
+      <Rosette id="lock" size={460} style={{ top: -120, right: -160 }} />
       <Animated.View style={{ width: 128, height: 128, alignItems: 'center', justifyContent: 'center', transform: [{ scale }] }}>
         <Animated.View
           style={{
@@ -52,15 +54,15 @@ export function LockScreen({ unlock, busy, showRetry }: { unlock: () => void; bu
             width: 128,
             height: 128,
             borderRadius: 64,
-            backgroundColor: 'rgba(255,255,255,0.1)',
+            backgroundColor: 'rgba(255,255,255,0.35)',
             opacity: glow,
           }}
         />
-        <BrandMark size={84} />
+        <View><BrandMark size={84} /></View>
       </Animated.View>
 
       <Animated.View style={{ alignItems: 'center', gap: spacing.xs, marginTop: spacing.xl, transform: [{ translateY: rise }] }}>
-        <Text weight="bold" size={22} color={colors.white} align="center">
+        <Text weight="bold" size={22} color={colors.onBrand} align="center">
           {t('lockTitle')}
         </Text>
         <Text size={14} color={colors.onBrandMuted} align="center">
@@ -69,9 +71,9 @@ export function LockScreen({ unlock, busy, showRetry }: { unlock: () => void; bu
       </Animated.View>
 
       <Animated.View style={{ marginTop: spacing.xl, width: '100%', maxWidth: 320, transform: [{ translateY: rise }] }}>
-        <Button label={t('lockUnlock')} icon="fingerprint" variant="coin" onPress={unlock} loading={busy} />
+        <Button label={t('lockUnlock')} icon="fingerprint" variant="onBrand" onPress={unlock} loading={busy} />
         {showRetry ? (
-          <Text size={12} color={colors.coin} align="center" style={{ marginTop: spacing.sm }}>
+          <Text size={12} color={colors.onBrandDanger} align="center" style={{ marginTop: spacing.sm }}>
             {t('lockRetry')}
           </Text>
         ) : null}
