@@ -209,7 +209,7 @@ export function Home({ nav }: { nav: Nav }) {
               <FadeIn key={txn.id} delay={index * 45} offset={18}>
                 {/* The one just saved lights up, so the eye finds where it landed. */}
                 {Date.now() - txn.createdAt < 3000 ? (
-                  <Glow color={colors.onBrandSoft}><TxnRow txn={txn} onPress={() => nav.go('edit-txn', txn.id)} /></Glow>
+                  <Glow color={colors.primarySoft}><TxnRow txn={txn} onPress={() => nav.go('edit-txn', txn.id)} /></Glow>
                 ) : (
                   <TxnRow txn={txn} onPress={() => nav.go('edit-txn', txn.id)} />
                 )}

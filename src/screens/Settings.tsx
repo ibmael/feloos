@@ -18,7 +18,7 @@ import { occurrence } from '../lib/recurring';
 import { householdSpend, netWorth, toBase } from '../lib/selectors';
 import { supplyStats } from '../lib/supplies';
 import { FadeIn, PressScale } from '../components/motion';
-import { playSplashSound } from '../lib/splashSound';
+import { playSound } from '../lib/sounds';
 import { useBackup } from '../lib/useBackup';
 import { TimePicker } from '../components/TimePicker';
 import { BrandPanel } from '../components/Rosette';
@@ -207,7 +207,22 @@ export function Settings({ nav }: { nav: Nav }) {
               onChange={(value) => {
                 actions.updateSettings({ startSound: value });
                 // Switching it on says what it sounds like.
-                if (value) playSplashSound();
+                if (value) playSound('splash');
+              }}
+            />
+          ),
+        })}
+        {row({
+          icon: 'cash',
+          label: t('appSounds'),
+          hint: t('appSoundsHint'),
+          right: (
+            <Toggle
+              label={t('appSounds')}
+              value={settings.appSounds !== false}
+              onChange={(value) => {
+                actions.updateSettings({ appSounds: value });
+                if (value) playSound('income');
               }}
             />
           ),

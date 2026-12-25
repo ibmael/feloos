@@ -80,6 +80,8 @@ export interface Settings {
   appLock?: boolean;
   /** The sound of the launch screen. On unless switched off. */
   startSound?: boolean;
+  /** The short sounds for what is saved, removed or needs a look; on unless switched off. */
+  appSounds?: boolean;
   /** When the last full copy was saved, and until when the reminder was put off. */
   lastBackup?: number;
   backupSnooze?: number;

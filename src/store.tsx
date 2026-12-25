@@ -37,15 +37,26 @@ import { backupNoticeAt } from './lib/backupReminder';
 import { matchNewDraft } from './lib/captureDedup';
 import { occurrence, validDay } from './lib/recurring';
 import { isoDate, monthKey } from './lib/dates';
+import { playSound, type SoundName } from './lib/sounds';
+import type { IconName } from './components/Icon';
 import { budgetUsage, toBase } from './lib/selectors';
 import { acknowledgePayments, clearPayments, peekPayments, captureAvailable, captureEnabled, openCaptureSettings } from 'notification-capture';
 
 const STORAGE_KEY = 'feloos.state.v1';
 
+/** How long a message with an undo stays. The line under it runs out in the same time. */
+export const UNDO_MS = 6500;
+
 export interface Toast {
-  tone: 'info' | 'warn' | 'danger';
+  /** `done` is something saved; `info` is anything else worth a line. */
+  tone: 'done' | 'info' | 'warn' | 'danger';
   title: string;
   body?: string;
+  icon?: IconName;
+  /** Tells two messages with the same words apart; set when it is shown. */
+  id?: number;
+  /** What it sounds like, when its tone does not say enough. */
+  sound?: SoundName;
   /** Puts back what the message is about. */
   undo?: () => void;
 }
@@ -223,12 +234,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const num = useCallback((value: number, decimals = 2) => formatNumber(value, decimals), []);
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Read when it plays, so a message queued before the switch was turned off stays quiet.
+  const audible = useRef(true);
+  audible.current = state.settings.appSounds !== false;
+  const sound = useCallback((name: SoundName) => { if (audible.current) playSound(name); }, []);
+
   const showToast = useCallback((next: Toast) => {
-    setToast(next);
+    const { undo } = next;
+    sound(next.sound ?? ({ done: 'done', info: 'done', warn: 'alert', danger: 'over' } as const)[next.tone]);
+    const id = Date.now();
+    setToast(undo ? { ...next, id, undo: () => { sound('undone'); undo(); } } : { ...next, id });
     // One timer, so an older message cannot take a newer one off the screen.
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), next.undo ? 6500 : 4200);
-  }, []);
+    toastTimer.current = setTimeout(() => setToast(null), next.undo ? UNDO_MS : 4200);
+  }, [sound]);
 
   const dismissToast = useCallback(() => setToast(null), []);
 
@@ -329,7 +348,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       };
 
       const undo = () => setState((prev) => ({ ...prev, txns: prev.txns.filter((txn) => txn.id !== created.id) }));
-      showToast({ tone: 'info', title: t('savedAmount', { amount: formatMoney(created.amount, created.currency, lang) }), undo });
+      showToast({
+        tone: 'done',
+        title: t('savedAmount', { amount: formatMoney(created.amount, created.currency, lang) }),
+        icon: created.kind === 'income' ? 'tray-arrow-down' : undefined,
+        sound: created.kind === 'income' ? 'income' : 'spend',
+        undo,
+      });
 
       setState((prev) => {
         const next: AppState = { ...prev, txns: [created, ...prev.txns] };
@@ -360,7 +385,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                     body,
                     undo,
                   }),
-                350
+                // After the coin of the saved amount has been heard.
+                600
               );
               return { ...next, alertsSeen: [...next.alertsSeen, key] };
             }
@@ -375,8 +401,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const removeTxn = useCallback((id: string) => {
+    sound('removed');
     setState((prev) => ({ ...prev, txns: prev.txns.filter((txn) => txn.id !== id) }));
-  }, []);
+  }, [sound]);
 
   const upsertBudget = useCallback<StoreValue['actions']['upsertBudget']>((input) => {
     setState((prev) => {
@@ -424,17 +451,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const contributeToGoal = useCallback((id: string, amount: number) => {
-    setState((prev) => ({
-      ...prev,
-      goals: prev.goals.map((g) => (g.id === id ? { ...g, saved: Math.max(0, g.saved + convert(amount, prev.settings.currency, g.currency)) } : g)),
-    }));
-  }, []);
+    const goal = state.goals.find((g) => g.id === id);
+    if (!goal) return;
+    const currency = state.settings.currency;
+    const saved = Math.max(0, goal.saved + convert(amount, currency, goal.currency));
+    const put = (value: number) => setState((prev) => ({ ...prev, goals: prev.goals.map((g) => (g.id === id ? { ...g, saved: value } : g)) }));
+    put(saved);
+    const reached = goal.saved < goal.target && saved >= goal.target;
+    showToast({
+      tone: 'done',
+      icon: 'target',
+      sound: reached ? 'reached' : 'saved',
+      title: reached ? t('goalReached') : t('goalAdded', { amount: formatMoney(amount, currency, lang) }),
+      body: goal.name,
+      undo: () => put(goal.saved),
+    });
+  }, [state.goals, state.settings.currency, lang, showToast, t]);
 
   const removeGoal = useCallback((id: string) => {
     const gone = state.goals.find((g) => g.id === id);
     if (!gone) return;
     setState((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }));
-    showToast({ tone: 'info', title: t('removed', { name: `\u2068${gone.name}\u2069` }), undo: () => setState((prev) => ({ ...prev, goals: [gone, ...prev.goals] })) });
+    showToast({ tone: 'info', icon: 'trash-can-outline', sound: 'removed', title: t('removed', { name: `\u2068${gone.name}\u2069` }), undo: () => setState((prev) => ({ ...prev, goals: [gone, ...prev.goals] })) });
   }, [state.goals, showToast, t]);
 
   const addAccount = useCallback<StoreValue['actions']['addAccount']>((input) => {
@@ -456,12 +494,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const removeAccount = useCallback((id: string) => {
+    sound('removed');
     setState((prev) => ({
       ...prev,
       accounts: prev.accounts.filter((a) => a.id !== id),
       txns: prev.txns.filter((t) => t.accountId !== id),
     }));
-  }, []);
+  }, [sound]);
 
   const updateHousehold = useCallback((patch: Partial<Household>) => {
     setState((prev) => ({ ...prev, household: { ...prev.household, ...patch } }));
@@ -482,7 +521,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const before = state.household.members;
     const gone = before.find((m) => m.id === id);
     if (!gone) return;
-    showToast({ tone: 'info', title: t('removed', { name: `\u2068${gone.name}\u2069` }), undo: () => setState((prev) => ({ ...prev, household: { ...prev.household, members: before } })) });
+    showToast({ tone: 'info', icon: 'trash-can-outline', sound: 'removed', title: t('removed', { name: `\u2068${gone.name}\u2069` }), undo: () => setState((prev) => ({ ...prev, household: { ...prev.household, members: before } })) });
     setState((prev) => {
       const members = prev.household.members.filter((m) => m.id !== id);
       const even = members.length ? 1 / members.length : 0;
@@ -523,11 +562,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (input.kind === 'take' && input.quantity > supplyStats(item, prev.supplyEvents).quantity) return prev;
       return { ...prev, supplyEvents: [...prev.supplyEvents, event], txns: txn ? [txn, ...prev.txns] : prev.txns };
     });
+    if (txn) sound('spend');
     if (input.kind === 'take' && !previous.low && supplyStats(item, [...state.supplyEvents, event]).low) {
       showToast({tone: 'warn', title: t('suppliesLow'), body: item.name});
     }
     return true;
-  }, [state.supplyItems, state.supplyEvents, state.accounts, showToast, t]);
+  }, [state.supplyItems, state.supplyEvents, state.accounts, showToast, sound, t]);
 
   const importSupplies = useCallback((value: string) => {
     const result = mergeSupplyTransfer(value, state.supplyItems, state.supplyEvents);
@@ -549,9 +589,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return {...prev,recurring:[...prev.recurring.filter(x=>x.id!==ruleId),rule]};
     });
   },[]);
-  const removeRule=useCallback((id:string)=>setState(prev=>({...prev,recurring:prev.recurring.filter(x=>x.id!==id)})),[]);
+  const removeRule=useCallback((id:string)=>{sound('removed');setState(prev=>({...prev,recurring:prev.recurring.filter(x=>x.id!==id)}));},[sound]);
   const resolveRule=useCallback((id:string,index:number,post:boolean)=>{
     const createdAt=Date.now();
+    if(post)sound(state.recurring.find(x=>x.id===id)?.kind==='income'?'income':'spend');
     setState(prev=>{
       const rule=prev.recurring.find(x=>x.id===id);
       if(!rule||rule.nextIndex!==index) return prev;
@@ -560,7 +601,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const txn:Txn={ id:`rec-${id}-${due}`, amount:rule.amount,currency:rule.currency,kind:rule.kind,category:rule.kind==='income'?'salary':rule.category,accountId:rule.accountId, note:rule.title,date:due,source:'manual',createdAt };
       return {...prev,txns:post&&!prev.txns.some(t=>t.id===txn.id)?[txn,...prev.txns]:prev.txns,recurring:prev.recurring.map(x=>x.id===id?{...x,nextIndex:index+1}:x)};
     });
-  },[]);
+  },[sound,state.recurring]);
 
   const syncCaptures = useCallback(() => {
     const incoming = peekPayments();

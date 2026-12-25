@@ -70,10 +70,10 @@ export function AddTransaction({ nav, capture, savedTxn, startCategory }: { nav:
     };
     if (savedTxn) {
       actions.updateTxn(savedTxn.id, entry);
-      actions.showToast({ tone: 'info', title: t('captureAddedToast') });
+      actions.showToast({ tone: 'done', title: t('captureAddedToast') });
     } else if (capture) {
       actions.acceptCapture(capture.id, entry);
-      actions.showToast({ tone: 'info', title: t('captureAddedToast') });
+      actions.showToast({ tone: 'done', sound: kind === 'income' ? 'income' : 'spend', title: t('captureAddedToast') });
     } else actions.addTxn(entry);
     nav.back();
   };

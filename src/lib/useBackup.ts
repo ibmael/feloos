@@ -13,6 +13,6 @@ export function useBackup(): () => Promise<void> {
     const lastBackup = Date.now();
     await exportFile('Feloos-backup.json', makeBackup({ ...state, settings: { ...state.settings, lastBackup } }), 'application/json');
     actions.updateSettings({ lastBackup, backupSnooze: undefined });
-    actions.showToast({ tone: 'info', title: t('backupNoted'), body: t('backupNotedBody'), undo: () => actions.updateSettings({ lastBackup: before }) });
+    actions.showToast({ tone: 'done', title: t('backupNoted'), body: t('backupNotedBody'), undo: () => actions.updateSettings({ lastBackup: before }) });
   };
 }
