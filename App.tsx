@@ -1,7 +1,7 @@
 import {refreshQuickAddWidget} from 'quick-add-widget';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { Animated, AppState, BackHandler, Easing, Image, Linking, Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { AppState, BackHandler, Linking, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -18,14 +18,16 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 
-import { colors, setScheme, spacing, themedStyles } from './src/theme';
+import { colors, setScheme, themedStyles, type Scheme } from './src/theme';
 import { StoreProvider, useStore } from './src/store';
 import { TabBar, type TabId } from './src/components/TabBar';
-import { Text, ToastHost } from './src/components/ui';
+import { ToastHost } from './src/components/ui';
 import { LockScreen } from './src/components/LockScreen';
 import { lockSupported, verifyDevice } from './src/lib/appLock';
 import { externalIntentActive } from './src/lib/externalIntent';
-import { FadeIn } from './src/components/motion';
+import { ThemeSweep } from './src/components/ThemeSwitch';
+import { ScreenIn, motionAllowed, type Travel } from './src/components/motion';
+import { Splash, SplashBase } from './src/components/Splash';
 import { Onboarding } from './src/screens/Onboarding';
 import { Supplies } from './src/screens/Supplies';
 import { Recurring } from './src/screens/Recurring';
@@ -48,7 +50,7 @@ import type { Nav, Route } from './src/nav';
 const TAB_ROUTES: TabId[] = ['home', 'reports', 'budgets', 'settings'];
 
 /** How long the launch screen holds after the lock is passed. */
-const SPLASH_MS = 2500;
+const SPLASH_MS = 2200;
 /** Coming back from another activity sooner than this is still the same sitting. */
 const LOCK_GRACE_MS = 30_000;
 
@@ -58,46 +60,14 @@ try {
   // no splash controller on this platform
 }
 
-function Splash() {
-  // Decorative only: every line is painted from the first frame, the motion is a
-  // settle, so a dropped animation can never leave a blank screen.
-  const scale = useRef(new Animated.Value(0.94)).current;
-  const lift = useRef(new Animated.Value(10)).current;
-  useEffect(() => {
-    const enter = Animated.parallel([
-      Animated.spring(scale, { toValue: 1, friction: 8, tension: 60, useNativeDriver: true }),
-      Animated.timing(lift, { toValue: 0, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-    ]);
-    enter.start();
-    return () => enter.stop();
-  }, [scale, lift]);
-  return (
-    <View style={styles.splash}>
-      <Animated.View style={{ transform: [{ scale }] }}>
-        <Image source={require('./assets/icon.png')} style={styles.logoImage} />
-      </Animated.View>
-      <Animated.View style={{ alignItems: 'center', transform: [{ translateY: lift }] }}>
-        <Text weight="bold" size={30} style={{ letterSpacing: -0.5, marginTop: spacing.lg }}>
-          Feloos
-        </Text>
-        <Text size={13} color={colors.muted}>
-          فلوس · Speak. Track. Save.
-        </Text>
-      </Animated.View>
-      <Text size={12} color={colors.faint} style={styles.credit}>
-        Made by Ibrahim Mahmoud Elghandour
-      </Text>
-    </View>
-  );
-}
-
 function Root() {
-  const { state, ready, actions, t } = useStore();
+  const { state, ready, actions, t, isRTL } = useStore();
   const systemScheme = useColorScheme();
   const override = state.settings.theme ?? 'system';
   const scheme = override === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : override;
   // Resolve the palette before anything below renders.
   if (scheme !== undefined) setScheme(scheme);
+  const [sweep, setSweep] = useState<{ x: number; y: number; to: Scheme; theme: Scheme | 'system' } | null>(null);
   const [stack, setStack] = useState<Route[]>(['home']);
 
   const [widgetLaunch,setWidgetLaunch]=useState(0);
@@ -109,12 +79,16 @@ function Root() {
     const sub=Linking.addEventListener('url',({url})=>open(url));return()=>{active=false;sub.remove();};
   },[]);
   const [captureId, setCaptureId] = useState<string>();
+  // Which way the next screen arrives from: deeper, back, or a sideways tab change.
+  const travel = useRef<Travel>('tab');
   const go = useCallback((route: Route, id?: string) => {
+    travel.current = 'forward';
     if (route === 'capture-review' || route === 'edit-txn') setCaptureId(id);
     if(route==='add')setWidgetLaunch(0);
     setStack((prev) => [...prev, route]);
   }, []);
   const back = useCallback(() => {
+    travel.current = 'back';
     setStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
   }, []);
 
@@ -154,6 +128,8 @@ function Root() {
   // screen that is already open instead of replacing it.
   const [phase, setPhase] = useState<'boot' | 'lock' | 'splash' | 'app'>('boot');
   const splashAt = useRef(0);
+  // The finished launch screen, lifting away over the app that just mounted.
+  const [shutter, setShutter] = useState(false);
   const prompted = useRef(false);
   const awayAt = useRef<number | null>(null);
 
@@ -191,7 +167,10 @@ function Root() {
     splashAt.current = Date.now();
     const timer = setInterval(() => {
       if (!ready) return;
-      if (Date.now() - splashAt.current >= SPLASH_MS) setPhase('app');
+      if (Date.now() - splashAt.current >= SPLASH_MS) {
+        setShutter(true);
+        setPhase('app');
+      }
     }, 120);
     return () => clearInterval(timer);
   }, [phase, ready]);
@@ -223,7 +202,7 @@ function Root() {
     return () => subscription.remove();
   }, [lockEnabled]);
 
-  if (phase === 'boot' || !ready) return <View style={styles.splash} />;
+  if (phase === 'boot' || !ready) return <SplashBase />;
   if (!state.settings.onboarded) {
     return (
       <View style={styles.container}>
@@ -234,7 +213,16 @@ function Root() {
   if (phase === 'lock') return <LockScreen unlock={() => void unlock()} busy={lockBusy} showRetry={lockRetry} />;
   if (phase === 'splash') return <Splash />;
   const route = stack[stack.length - 1];
-  const nav: Nav = { go, back, route };
+  const setTheme: Nav['setTheme'] = (theme, event) => {
+    if (sweep) return;
+    const to: Scheme = theme === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : theme;
+    if (to === scheme || !motionAllowed()) {
+      actions.setTheme(theme);
+      return;
+    }
+    setSweep({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, to, theme });
+  };
+  const nav: Nav = { go, back, route, setTheme };
   const isTab = TAB_ROUTES.includes(route as TabId);
 
   const screen = () => {
@@ -283,23 +271,39 @@ function Root() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <View style={styles.container} key={scheme}>
-        <FadeIn key={route} offset={6} style={{ flex: 1 }}>
+        <ScreenIn key={route} travel={travel.current} rtl={isRTL} style={{ flex: 1 }}>
           {screen()}
-        </FadeIn>
+        </ScreenIn>
       </View>
       {isTab ? (
         <TabBar
           active={route as TabId}
-          onSelect={(tab) => setStack([tab])}
+          onSelect={(tab) => {
+            travel.current = 'tab';
+            setStack([tab]);
+          }}
           onMic={() => go('voice')}
         />
       ) : null}
       <ToastHost />
+      {sweep ? (
+        <ThemeSweep
+          x={sweep.x}
+          y={sweep.y}
+          to={sweep.to}
+          onCovered={() => {
+            travel.current = 'tab';
+            actions.setTheme(sweep.theme);
+          }}
+          onDone={() => setSweep(null)}
+        />
+      ) : null}
       {lockEnabled && !unlocked ? (
         <View style={[StyleSheet.absoluteFill, styles.lockOverlay]}>
           <LockScreen unlock={() => void unlock()} busy={lockBusy} showRetry={lockRetry} />
         </View>
       ) : null}
+      {shutter ? <Splash leaving onGone={() => setShutter(false)} /> : null}
     </SafeAreaView>
   );
 }
@@ -323,11 +327,7 @@ export default function App() {
   }, [fontsLoaded]);
 
   if (!fontsLoaded) {
-    return (
-      <View style={styles.splash}>
-        <StatusBar style="dark" />
-      </View>
-    );
+    return <SplashBase />;
   }
 
   return (
@@ -343,23 +343,5 @@ export default function App() {
 const styles = themedStyles(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   container: { flex: 1, backgroundColor: colors.canvas },
-  splash: {
-    flex: 1,
-    backgroundColor: colors.canvas,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.md,
-  },
-  credit: { position: 'absolute', bottom: 56 },
-  lockOverlay: { backgroundColor: colors.canvas, zIndex: 20, elevation: 20 },
-  logoImage: { width: 76, height: 76, borderRadius: 22 },
-  logo: {
-    width: 76,
-    height: 76,
-    borderRadius: 24,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...(Platform.OS === 'web' ? { boxShadow: '0 8px 24px rgba(14,116,144,0.25)' } : {}),
-  },
+  lockOverlay: { backgroundColor: colors.brand, zIndex: 20, elevation: 20 },
 }));

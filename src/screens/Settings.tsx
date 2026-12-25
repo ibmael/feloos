@@ -121,7 +121,7 @@ export function Settings({ nav }: { nav: Nav }) {
               return (
                 <Pressable
                   key={option}
-                  onPress={() => actions.setTheme(option)}
+                  onPress={(event) => nav.setTheme(option, event)}
                   style={[
                     styles.themeOption,
                     active && { borderColor: colors.primary, backgroundColor: colors.primaryFaint },

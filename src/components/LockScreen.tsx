@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Image, View } from 'react-native';
+import { Animated, Easing, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { BrandMark } from './BrandMark';
+import { motionAllowed } from './motion';
 import { Button, Text } from './ui';
 import { colors, spacing } from '../theme';
 import { useStore } from '../store';
 
 /**
- * Belongs to Feloos: the app icon over its own palette, Cairo, one calm ring that
+ * Belongs to Feloos: the mark on the brand colour, one calm ring that
  * breathes while the system prompt is up. Nothing is hidden behind the animation -
  * the content is visible from the first frame.
  */
@@ -16,6 +19,11 @@ export function LockScreen({ unlock, busy, showRetry }: { unlock: () => void; bu
   const glow = useRef(new Animated.Value(0.55)).current;
 
   useEffect(() => {
+    if (!motionAllowed()) {
+      rise.setValue(0);
+      scale.setValue(1);
+      return;
+    }
     const enter = Animated.parallel([
       Animated.timing(rise, { toValue: 0, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.spring(scale, { toValue: 1, friction: 8, tension: 70, useNativeDriver: true }),
@@ -35,7 +43,8 @@ export function LockScreen({ unlock, busy, showRetry }: { unlock: () => void; bu
   }, [rise, scale, glow]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center', padding: spacing.xl }}>
+    <View style={{ flex: 1, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', padding: spacing.xl }}>
+      <StatusBar style="light" />
       <Animated.View style={{ width: 128, height: 128, alignItems: 'center', justifyContent: 'center', transform: [{ scale }] }}>
         <Animated.View
           style={{
@@ -43,26 +52,26 @@ export function LockScreen({ unlock, busy, showRetry }: { unlock: () => void; bu
             width: 128,
             height: 128,
             borderRadius: 64,
-            backgroundColor: colors.primaryFaint,
+            backgroundColor: 'rgba(255,255,255,0.1)',
             opacity: glow,
           }}
         />
-        <Image source={require('../../assets/icon.png')} style={{ width: 88, height: 88, borderRadius: 26 }} />
+        <BrandMark size={84} />
       </Animated.View>
 
       <Animated.View style={{ alignItems: 'center', gap: spacing.xs, marginTop: spacing.xl, transform: [{ translateY: rise }] }}>
-        <Text weight="bold" size={22} align="center">
+        <Text weight="bold" size={22} color={colors.white} align="center">
           {t('lockTitle')}
         </Text>
-        <Text size={14} color={colors.muted} align="center">
+        <Text size={14} color={colors.onBrandMuted} align="center">
           {t('lockBody')}
         </Text>
       </Animated.View>
 
       <Animated.View style={{ marginTop: spacing.xl, width: '100%', maxWidth: 320, transform: [{ translateY: rise }] }}>
-        <Button label={t('lockUnlock')} icon="fingerprint" onPress={unlock} loading={busy} />
+        <Button label={t('lockUnlock')} icon="fingerprint" variant="coin" onPress={unlock} loading={busy} />
         {showRetry ? (
-          <Text size={12} color={colors.warn} align="center" style={{ marginTop: spacing.sm }}>
+          <Text size={12} color={colors.coin} align="center" style={{ marginTop: spacing.sm }}>
             {t('lockRetry')}
           </Text>
         ) : null}

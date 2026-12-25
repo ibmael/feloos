@@ -1,6 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
+  type GestureResponderEvent,
   Image,
   Modal,
   Pressable,
@@ -18,7 +21,7 @@ import {
   Platform,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { AnimatedBar, PressScale } from './motion';
+import { AnimatedBar, FadeIn, PressScale, motionAllowed } from './motion';
 import { colors, radius, shadow, spacing, type, type Weight, themedStyles } from '../theme';
 import { useStore } from '../store';
 
@@ -204,9 +207,14 @@ export function IconButton({
   background = colors.card,
   size = 20,
   style,
+  accessibilityLabel,
+  children,
 }: {
-  icon: IconName;
-  onPress?: () => void;
+  icon?: IconName;
+  /** Drawn instead of `icon`, for a button whose glyph moves. */
+  children?: React.ReactNode;
+  accessibilityLabel?: string;
+  onPress?: (event: GestureResponderEvent) => void;
   color?: string;
   background?: string;
   size?: number;
@@ -216,13 +224,15 @@ export function IconButton({
     <Pressable
       onPress={onPress}
       hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
         styles.iconButton,
         { backgroundColor: background, opacity: pressed ? 0.7 : 1 },
         style,
       ]}
     >
-      <MaterialCommunityIcons name={icon} size={size} color={color} />
+      {children ?? (icon ? <MaterialCommunityIcons name={icon} size={size} color={color} /> : null)}
     </Pressable>
   );
 }
@@ -238,7 +248,7 @@ export function Button({
 }: {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'soft' | 'ghost' | 'danger';
+  variant?: 'primary' | 'soft' | 'ghost' | 'danger' | 'coin' | 'onBrand';
   icon?: IconName;
   disabled?: boolean;
   loading?: boolean;
@@ -250,6 +260,9 @@ export function Button({
     soft: { bg: colors.primarySoft, fg: colors.primary, border: colors.primarySoft },
     ghost: { bg: 'transparent', fg: colors.inkSoft, border: colors.borderStrong },
     danger: { bg: colors.dangerSoft, fg: colors.danger, border: colors.dangerSoft },
+    // The two that sit on a brand panel.
+    coin: { bg: colors.coin, fg: colors.onCoin, border: colors.coin },
+    onBrand: { bg: 'rgba(255,255,255,0.12)', fg: colors.white, border: 'transparent' },
   }[variant];
   return (
     <PressScale
@@ -307,7 +320,8 @@ export function Chip({
 }
 
 export function Progress({ value, color = colors.primary, height = 8 }: { value: number; color?: string; height?: number }) {
-  return <AnimatedBar value={value} color={color} height={height} track={colors.border} />;
+  const { isRTL } = useLayout();
+  return <AnimatedBar value={value} color={color} height={height} track={colors.border} rtl={isRTL} />;
 }
 
 export function SectionHeader({
@@ -485,6 +499,8 @@ export function Field({
   );
 }
 
+const SEGMENT_GAP = 4;
+
 export function Segmented<T extends string>({
   options,
   value,
@@ -495,15 +511,35 @@ export function Segmented<T extends string>({
   onChange: (next: T) => void;
 }) {
   const layout = useLayout();
+  const [width, setWidth] = useState(0);
+  const index = Math.max(0, options.findIndex((option) => option.value === value));
+  const place = layout.isRTL ? options.length - 1 - index : index;
+  const slot = width > 0 ? (width - SEGMENT_GAP * (options.length + 1)) / options.length : 0;
+  const x = useRef(new Animated.Value(0)).current;
+  const placed = useRef(false);
+  // The thumb slides to the choice; the first placement is immediate.
+  useEffect(() => {
+    if (!slot) return;
+    const target = place * (slot + SEGMENT_GAP);
+    if (!placed.current || !motionAllowed()) {
+      placed.current = true;
+      x.setValue(target);
+      return;
+    }
+    Animated.timing(x, { toValue: target, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [place, slot, x]);
   return (
-    <View style={[styles.segmented, { flexDirection: layout.row }]}>
+    <View style={[styles.segmented, { flexDirection: layout.row }]} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {slot ? <Animated.View style={[styles.segmentThumb, { width: slot, transform: [{ translateX: x }] }]} /> : null}
       {options.map((option) => {
         const active = option.value === value;
         return (
           <Pressable
             key={option.value}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, active && { backgroundColor: colors.card, ...shadow }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            style={styles.segment}
           >
             <Text size={13} weight={active ? 'semibold' : 'medium'} color={active ? colors.ink : colors.muted}>
               {option.label}
@@ -592,6 +628,7 @@ export function ToastHost() {
   }[toast.tone];
   return (
     <View pointerEvents="box-none" style={styles.toastWrap}>
+      <FadeIn key={toast.title} offset={28}>
       <Pressable onPress={actions.dismissToast} style={[styles.toast, { backgroundColor: tone.bg, flexDirection: layout.row }]}>
         <MaterialCommunityIcons name={tone.icon} size={20} color={tone.fg} />
         <View style={{ flex: 1 }}>
@@ -605,6 +642,7 @@ export function ToastHost() {
           ) : null}
         </View>
       </Pressable>
+      </FadeIn>
     </View>
   );
 }
@@ -676,8 +714,17 @@ const styles = themedStyles(() => StyleSheet.create({
   segmented: {
     backgroundColor: colors.primaryFaint,
     borderRadius: radius.md,
-    padding: 4,
-    gap: 4,
+    padding: SEGMENT_GAP,
+    gap: SEGMENT_GAP,
+  },
+  segmentThumb: {
+    position: 'absolute',
+    left: SEGMENT_GAP,
+    top: SEGMENT_GAP,
+    height: 36,
+    borderRadius: radius.sm,
+    backgroundColor: colors.card,
+    ...shadow,
   },
   segment: {
     flex: 1,

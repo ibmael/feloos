@@ -7,11 +7,6 @@
     "icon": "./assets/icon.png",
     "scheme": "feloos",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#F5F7F9"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.ibrahim.feloos",
@@ -21,7 +16,7 @@
       "package": "com.ibrahim.feloos",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0B4F60",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -59,6 +54,8 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "enablePngCrunchInReleaseBuilds": true,
+            "useLegacyPackaging": true,
+            "enableBundleCompression": true,
             "extraMavenRepos": [
               "https://jitpack.io"
             ]
@@ -82,7 +79,14 @@
           "speechRecognitionPermission": "Feloos uses speech recognition to turn what you say into a transaction on this phone."
         }
       ],
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 132,
+          "backgroundColor": "#0B4F60"
+        }
+      ],
       "expo-sharing",
       "expo-local-authentication",
       "expo-notifications",

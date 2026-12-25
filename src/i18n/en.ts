@@ -124,7 +124,7 @@ export const en = {
   expensesIn: 'My expenses in {month}',
   monthSelect: 'Select month',
   recent: 'Recent expenses',
-  recentEmpty: 'Nothing yet. Add your first expense below.',
+  recentEmpty: 'Nothing yet. Add your first expense.',
   addExpense: 'Add expense',
   voiceEntry: 'Voice entry',
   addIncome: 'Income',

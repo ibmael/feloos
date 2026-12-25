@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import { Avatar, Button, Card, CategoryBadge, Chip, EmptyState, IconButton, Progress, Screen, Text, useLayout } from '../components/ui';
-import { CountUp, FadeIn } from '../components/motion';
+import { Avatar, Button, Card, CategoryBadge, EmptyState, Progress, Screen, Text, useLayout, type IconName } from '../components/ui';
+import { CountUp, FadeIn, PressScale } from '../components/motion';
+import { ThemeToggle } from '../components/ThemeSwitch';
 import { useStore } from '../store';
-import { monthKey, monthLabel, monthShort, dayLabel, monthRange, lastMonths, shortDate } from '../lib/dates';
-import { budgetUsage, dailyMoney, incomeTotal, monthBudgetTotal, monthProjection, netWorth, spendTotal, upcomingBills } from '../lib/selectors';
-import { CURRENCIES, currencyToken } from '../lib/money';
+import { monthKey, monthLabel, dayLabel, monthRange, lastMonths } from '../lib/dates';
+import { budgetUsage, incomeTotal, monthBudgetTotal, monthProjection, netWorth, spendTotal } from '../lib/selectors';
+import { currencyToken } from '../lib/money';
 import { categoryIcon, categoryColor, categoryTint } from '../lib/categories';
 import type { Nav } from '../nav';
 
@@ -22,262 +23,87 @@ export function Home({ nav }: { nav: Nav }) {
   const income = incomeTotal(state, range);
   const budgetTotal = monthBudgetTotal(state);
   const usage = budgetUsage(state, month);
-  const daily = dailyMoney(state);
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const focusDay = daily.series.find((day) => day.date === selectedDay) ?? daily.series[daily.series.length - 1];
-  const peakDaily = Math.max(1, ...daily.series.map((day) => day.spend));
   const overAlerts = usage.filter((u) => u.ratio >= (u.budget.alertAt ?? 80) / 100);
   const moneyOnHand = netWorth(state);
   const projection = monthProjection(state);
-  const bills = upcomingBills(state, 3);
 
   const monthTxns = state.txns
     .filter((txn) => txn.date.startsWith(month))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt))
-    .slice(0, 6);
+    .slice(0, 5);
 
-  const currencyMeta = CURRENCIES[state.settings.currency];
-  const countryMeta = CURRENCIES[state.settings.currency];
+  // The currency always sits left of its number, so only the side they rest on changes.
+  const amountSide = { flexDirection: 'row', justifyContent: layout.isRTL ? 'flex-end' : 'flex-start' } as const;
+
+  // `months` runs from the newest back, so a step forward in time is a step down the list.
+  const monthStep = (step: 1 | -1, label: string, icon: IconName) => {
+    const target = months[months.indexOf(month) - step];
+    return (
+      <Pressable onPress={() => target && setMonth(target)} disabled={!target} hitSlop={12} accessibilityRole="button" accessibilityLabel={label}>
+        <MaterialCommunityIcons name={icon} size={24} color={target ? colors.primary : colors.borderStrong} />
+      </Pressable>
+    );
+  };
 
   return (
     <Screen padded={false}>
       <View style={[styles.topBar, { flexDirection: layout.row }]}>
-        <Avatar uri={state.settings.avatar} name={state.settings.name} size={44} />
-        <View style={{ flex: 1 }}>
-          <Text size={13} color={colors.muted} align={layout.textAlign}>
-            {t('appName')} · {t('appTag')}
-          </Text>
-          <Text weight="bold" size={22} align={layout.textAlign}>
-            {state.settings.name.trim() ? t('greeting', { name: state.settings.name }) : t('greetingNoName')}
-          </Text>
-        </View>
-        <IconButton icon="cog-outline" onPress={() => nav.go('settings')} />
+        <Avatar uri={state.settings.avatar} name={state.settings.name} size={42} />
+        <Text weight="bold" size={20} align={layout.textAlign} style={{ flex: 1 }} numberOfLines={1}>
+          {state.settings.name.trim() ? t('greeting', { name: state.settings.name }) : t('greetingNoName')}
+        </Text>
+        <ThemeToggle onPress={nav.setTheme} />
       </View>
 
-      <View style={[styles.chips, { flexDirection: layout.row }]}>
-        <Chip label={currencyMeta.code} icon="wallet-outline" onPress={() => nav.go('accounts')} />
-        <Chip label={t('plan')} icon="star-four-points-outline" />
-        <Chip label={t('householdChip')} icon="home-outline" onPress={() => nav.go('household')} />
-      </View>
-
-      <View style={{ paddingHorizontal: spacing.lg, flexDirection: layout.row, gap: spacing.sm, marginBottom: spacing.md }}>
-        <Button label={t('addExpense')} icon="plus" onPress={() => nav.go('add')} style={{ flex: 1 }} />
-        <Button
-          label={t('voiceEntry')}
-          icon="microphone-outline"
-          variant="soft"
-          onPress={() => nav.go('voice')}
-          style={{ flex: 1 }}
-        />
-      </View>
-
-      <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+      <View style={styles.hero}>
         {/* The money he has right now: the sum of the accounts, which already follows
             every transaction and leaves pots out. */}
         <Pressable onPress={() => nav.go('accounts')} accessibilityRole="button">
-          <Card style={{ paddingVertical: spacing.xl, backgroundColor: moneyOnHand < 0 ? colors.dangerSoft : colors.primaryFaint, borderColor: moneyOnHand < 0 ? colors.dangerSoft : colors.primaryFaint }}>
-            <Text size={13} color={colors.muted} align={layout.textAlign}>
-              {t('moneyHave')}
-            </Text>
-            <View style={[styles.amountRow, { flexDirection: 'row' }]}>
-              <Text weight="bold" size={13} color={colors.inkSoft} style={{ marginBottom: 8 }}>
-                {currencyToken(state.settings.currency, lang)}
-              </Text>
-              <CountUp
-                value={Math.abs(moneyOnHand)}
-                format={(value) => `${moneyOnHand < 0 ? '−' : ''}${num(value, 0)}`}
-                textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 44, letterSpacing: -1.2, color: moneyOnHand < 0 ? colors.danger : colors.ink }}
-              />
-            </View>
-            <Text size={12} color={colors.muted} align={layout.textAlign}>
-              {t('moneyHaveHint')}
-            </Text>
-            {moneyOnHand < 0 ? (
-              <Text size={12} color={colors.danger} align={layout.textAlign} style={{ marginTop: spacing.sm }}>
-                {t('balanceNegative')}
-              </Text>
-            ) : null}
-          </Card>
-        </Pressable>
-
-        {/* What the month ends with, clearly not the balance: it subtracts the bills
-            that are still to come out and names them, and never guesses an amount. */}
-        <Card style={{ paddingVertical: spacing.lg, gap: spacing.xs }}>
-          <Text size={13} color={colors.muted} align={layout.textAlign}>
-            {t('projectedLeft')}
+          <Text size={14} color={colors.onBrandMuted} align={layout.textAlign}>
+            {t('moneyHave')}
           </Text>
-          <View style={[styles.amountRow, { flexDirection: 'row' }]}>
-            <Text weight="bold" size={12} color={colors.inkSoft} style={{ marginBottom: 5 }}>
-              {currencyToken(state.settings.currency, lang)}
-            </Text>
-            <Text weight="bold" size={26} color={projection.projected < 0 ? colors.danger : colors.ink} style={{ letterSpacing: -0.6 }}>
-              {`${projection.projected < 0 ? '−' : ''}${num(Math.abs(projection.projected), 0)}`}
-            </Text>
-          </View>
-          <Text size={11} color={colors.faint} align={layout.textAlign}>
-            {t('projectedHint')}
-          </Text>
-          {projection.counted.length ? (
-            <Text size={11} color={colors.muted} align={layout.textAlign}>
-              {t('projectedCounted', { list: projection.counted.map((bill) => `${bill.rule.title} ${money(bill.amount, undefined, { bare: true })}`).join(' · ') })}
-            </Text>
-          ) : null}
-          {projection.uncounted.length ? (
-            <Text size={11} color={colors.warn} align={layout.textAlign}>
-              {t('projectedUncounted', { list: projection.uncounted.map((rule) => rule.title).join(' · ') })}
-            </Text>
-          ) : null}
-        </Card>
-
-        <Card style={{ paddingVertical: spacing.lg, gap: spacing.sm }}>
-          <Text size={13} color={colors.muted} align={layout.textAlign}>
-            {t('upcomingBills')}
-          </Text>
-          {bills.length ? (
-            bills.map((bill) => (
-              <Pressable
-                key={bill.rule.id}
-                onPress={() => nav.go('recurring')}
-                accessibilityRole="button"
-                style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm, paddingVertical: 4 }}
-              >
-                <MaterialCommunityIcons name="calendar-clock" size={16} color={colors.primary} />
-                <Text size={13} weight="medium" style={{ flex: 1 }} align={layout.textAlign}>
-                  {bill.rule.title}
-                </Text>
-                <Text size={11} color={bill.daysAway <= 2 ? colors.warn : colors.muted}>
-                  {bill.daysAway <= 0 ? t('dueToday') : bill.daysAway === 1 ? t('dueTomorrow') : t('dueInDays', { count: bill.daysAway })}
-                </Text>
-                <Text size={13} weight="semibold">
-                  {money(bill.amount, undefined, { decimals: 0 })}
-                </Text>
-              </Pressable>
-            ))
-          ) : (
-            <Text size={12} color={colors.faint} align={layout.textAlign}>
-              {t('noUpcomingBills')}
-            </Text>
-          )}
-        </Card>
-
-        <Card style={{ paddingVertical: spacing.lg }}>
-          <Text size={13} color={colors.muted} align={layout.textAlign}>
-            {t('expensesIn', { month: monthLabel(month, lang) })}
-          </Text>
-          <View style={[styles.amountRow, { flexDirection: 'row' }]}>
-            <Text weight="bold" size={13} color={colors.inkSoft} style={{ marginBottom: 6 }}>
+          <View style={[styles.amountRow, amountSide]}>
+            <Text weight="bold" size={15} color={colors.onBrandMuted} style={{ marginBottom: layout.isRTL ? 14 : 8 }}>
               {currencyToken(state.settings.currency, lang)}
             </Text>
             <CountUp
-              value={spent}
-              format={(value) => num(value, 0)}
-              textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 28, letterSpacing: -0.8, color: colors.ink }}
+              intro="balance"
+              value={Math.abs(moneyOnHand)}
+              format={(value) => `${moneyOnHand < 0 ? '−' : ''}${num(value, 0)}`}
+              textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 46, letterSpacing: -1.2, color: moneyOnHand < 0 ? colors.onBrandDanger : colors.white }}
             />
           </View>
-          <View style={{ flexDirection: layout.row, flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.sm }}>
-            <Text size={12} color={colors.positive}>{t('income')} · {money(income)}</Text>
-            <Text size={12} color={colors.inkSoft}>{t('txnNet')} · {money(income - spent)}</Text>
-          </View>
-          {budgetTotal > 0 ? (
-            <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
-              <Progress value={spent / budgetTotal} color={spent > budgetTotal ? colors.danger : colors.primary} />
-              <View style={{ flexDirection: layout.row, justifyContent: 'space-between' }}>
-                <Text size={12} color={colors.muted}>
-                  {t('thisMonthBudget')}
-                </Text>
-                <Text size={12} weight="medium" color={colors.inkSoft}>
-                  {`${money(spent, undefined, { bare: true })} / ${money(budgetTotal, undefined, { bare: true })}`}
-                </Text>
-              </View>
-            </View>
-          ) : (
-            <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
-              <Text size={12} color={colors.muted} align={layout.textAlign}>{t('noBudget')}</Text>
-              <Button label={t('addBudget')} icon="plus" variant="soft" onPress={() => nav.go('budgets')} />
-            </View>
-          )}
-        </Card>
-      </View>
-
-      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.md }}>
-        <Card style={styles.dailyCard}>
-          <View style={[styles.dailyHeader, { flexDirection: layout.row }]}>
-            <View style={[styles.dailyKicker, { flexDirection: layout.row }]}>
-              <MaterialCommunityIcons name="chart-timeline-variant" size={16} color={colors.primary} />
-              <Text size={12} weight="semibold" color={colors.primary}>{t('dailySeven')}</Text>
-            </View>
-            <Text size={11} color={colors.muted}>{shortDate(focusDay.date)}</Text>
-          </View>
-          <View style={{ gap: 2 }}>
-            <Text size={12} color={colors.muted} align={layout.textAlign}>
-              {focusDay.today ? t('todaySpend') : t('dailySelectedSpend', { day: dayLabel(focusDay.date, lang) })}
+          {moneyOnHand < 0 ? (
+            <Text size={12} color={colors.onBrandDanger} align={layout.textAlign}>
+              {t('balanceNegative')}
             </Text>
-            <CountUp value={focusDay.spend} format={(value) => money(value)}
-              textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 30, color: colors.ink, textAlign: layout.textAlign }} />
-          </View>
-          <View style={[styles.dailyBars, { flexDirection: layout.row }]}>
-            {daily.series.map((day) => {
-              const focused = focusDay.date === day.date;
-              const barColor = day.today || focused ? colors.primary : colors.inkSoft;
-              return (
-                <Pressable key={day.date} accessibilityRole="button" accessibilityState={{ selected: focused }}
-                  accessibilityLabel={`${dayLabel(day.date, lang)}: ${money(day.spend)}`} onPress={() => setSelectedDay(day.date)}
-                  style={styles.dailySlot}>
-                  <View style={styles.dailyPlot}>
-                    <View style={styles.dailyBaseline} />
-                    {day.spend > 0 ? (
-                      <View style={[styles.dailyBar, { height: Math.max(4, Math.round(50 * day.spend / peakDaily)), backgroundColor: barColor }]} />
-                    ) : (
-                      <View style={[styles.dailyDot, { backgroundColor: day.today || focused ? colors.primary : colors.muted }]} />
-                    )}
-                  </View>
-                  <Text align="center" size={9} weight={focused ? 'bold' : 'medium'} color={day.today || focused ? colors.primary : colors.muted}>
-                    {day.today ? t('todayTitle') : day.date.slice(8)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <View style={[styles.dailyFoot, { flexDirection: layout.row }]}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text size={11} color={colors.muted} align={layout.textAlign}>{t('todayWithdrawals')}</Text>
-              <Text size={12} weight="medium" color={colors.inkSoft} align={layout.textAlign}>{money(daily.withdrawals)}</Text>
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text size={11} color={colors.muted} align={layout.textAlign}>{t('dailyAverage', { days: daily.daysElapsed })}</Text>
-              <Text size={12} weight="medium" color={colors.inkSoft} align={layout.textAlign}>{money(daily.perDay)}</Text>
-            </View>
-          </View>
-        </Card>
-      </View>
+          ) : null}
+        </Pressable>
 
-      <View style={{ marginTop: spacing.lg }}>
-        <View style={[styles.sectionRow, { flexDirection: layout.row }]}>
-          <MaterialCommunityIcons name="calendar-month-outline" size={16} color={colors.muted} />
-          <Text size={13} weight="medium" color={colors.muted}>
-            {t('monthSelect')}
-          </Text>
+        {/* What the month ends with, clearly not the balance: it subtracts the bills
+            still to come out. The bills themselves are listed one tap away. */}
+        <Pressable onPress={() => nav.go('recurring')} accessibilityRole="button" style={{ gap: 2 }}>
+          <View style={{ flexDirection: layout.row, alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
+            <Text size={13} color={colors.onBrandMuted} align={layout.textAlign} style={{ flex: 1 }}>
+              {t('projectedLeft')}
+            </Text>
+            <Text weight="semibold" size={15} color={projection.projected < 0 ? colors.onBrandDanger : colors.white}>
+              {money(projection.projected, undefined, { decimals: 0 })}
+            </Text>
+          </View>
+          {projection.uncounted.length ? (
+            <Text size={12} color={colors.coin} align={layout.textAlign}>
+              {t('projectedUncounted', { list: projection.uncounted.map((rule) => rule.title).join(layout.isRTL ? '، ' : ', ') })}
+            </Text>
+          ) : null}
+        </Pressable>
+
+        <View style={{ flexDirection: layout.row, gap: spacing.sm }}>
+          <Button label={t('addExpense')} icon="plus" variant="coin" onPress={() => nav.go('add')} style={{ flex: 1 }} />
+          <PressScale onPress={() => nav.go('receipt')} accessibilityLabel={t('scanReceipt')} style={styles.scan}>
+            <MaterialCommunityIcons name="camera-outline" size={22} color={colors.white} />
+          </PressScale>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.monthScroll}>
-          {months.map((key) => {
-            const active = key === month;
-            const short = monthShort(key, lang);
-            return (
-              <Pressable
-                key={key}
-                onPress={() => setMonth(key)}
-                style={[styles.monthPill, active && { backgroundColor: colors.primary, borderColor: colors.primary }]}
-              >
-                <Text size={12} weight="semibold" color={active ? colors.white : colors.inkSoft}>
-                  {short.month}
-                </Text>
-                <Text size={10} color={active ? colors.primarySoft : colors.faint}>
-                  {short.year}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
       </View>
 
       {overAlerts.length ? (
@@ -304,16 +130,44 @@ export function Home({ nav }: { nav: Nav }) {
         </View>
       ) : null}
 
-      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.sm }}>
-        <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm }}>
-          <Chip label={t('scanReceipt')} icon="camera-outline" onPress={() => nav.go('receipt')} />
-          <Chip label={t('quickAsk')} icon="message-text-outline" onPress={() => nav.go('ask')} />
-          <Chip label={t('captureTitle')} icon="message-processing-outline" onPress={() => nav.go('capture')} />
-        </View>
+      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.lg }}>
+        <Card style={{ padding: spacing.xl, gap: spacing.md }}>
+          <View style={{ flexDirection: layout.row, alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text size={14} weight="medium" color={colors.muted} align={layout.textAlign} style={{ flex: 1 }}>
+              {t('expensesIn', { month: monthLabel(month, lang) })}
+            </Text>
+            <View style={{ flexDirection: layout.row, gap: spacing.lg }}>
+              {monthStep(-1, t('calendarPrev'), layout.isRTL ? 'chevron-right' : 'chevron-left')}
+              {monthStep(1, t('calendarNext'), layout.isRTL ? 'chevron-left' : 'chevron-right')}
+            </View>
+          </View>
+          <CountUp
+            value={spent}
+            format={(value) => money(value, undefined, { decimals: 0 })}
+            textStyle={{ fontFamily: layout.isRTL ? 'Cairo_700Bold' : 'Inter_700Bold', fontSize: 30, color: colors.ink, textAlign: layout.textAlign }}
+          />
+          {budgetTotal > 0 ? (
+            <Progress value={spent / budgetTotal} color={spent > budgetTotal ? colors.danger : colors.primary} />
+          ) : null}
+          <View style={{ flexDirection: layout.row, justifyContent: 'space-between', gap: spacing.sm }}>
+            {budgetTotal > 0 ? (
+              <Text size={13} color={spent > budgetTotal ? colors.danger : colors.muted}>
+                {spent > budgetTotal
+                  ? t('overBy', { amount: money(spent - budgetTotal, undefined, { decimals: 0 }) })
+                  : `${t('remaining')} ${money(budgetTotal - spent, undefined, { decimals: 0 })}`}
+              </Text>
+            ) : (
+              <Pressable onPress={() => nav.go('budgets')} accessibilityRole="button" hitSlop={10}>
+                <Text size={13} weight="semibold" color={colors.primary}>{t('addBudget')}</Text>
+              </Pressable>
+            )}
+            <Text size={13} color={colors.positive}>{t('income')} {money(income, undefined, { decimals: 0 })}</Text>
+          </View>
+        </Card>
       </View>
 
-      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
-        <View style={[styles.sectionRow, { flexDirection: layout.row, justifyContent: 'space-between' }]}>
+      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
+        <View style={[styles.sectionRow, { flexDirection: layout.row }]}>
           <Text weight="semibold" size={16}>
             {t('recent')}
           </Text>
@@ -353,9 +207,11 @@ export function Home({ nav }: { nav: Nav }) {
                       {txn.kind === 'income' ? '+' : '−'}
                       {money(txn.amount, txn.currency, { bare: true })}
                     </Text>
-                    <Text size={10} color={colors.faint}>
-                      {txn.currency}
-                    </Text>
+                    {txn.currency !== state.settings.currency ? (
+                      <Text size={11} color={colors.muted}>
+                        {txn.currency}
+                      </Text>
+                    ) : null}
                   </View>
                 </Pressable>
                 {index < monthTxns.length - 1 ? <View style={styles.divider} /> : null}
@@ -374,32 +230,18 @@ const styles = themedStyles(() => StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.md,
   },
-  chips: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
+  hero: {
+    marginHorizontal: spacing.lg,
+    padding: spacing.xl,
+    gap: spacing.lg,
+    borderRadius: 28,
+    backgroundColor: colors.brand,
+  },
+  scan: { width: 56, height: 50, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
   amountRow: { alignItems: 'flex-end', gap: 6, marginTop: 2 },
-  sectionRow: { alignItems: 'center', gap: 6, paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
-  monthScroll: { paddingHorizontal: spacing.lg, gap: spacing.sm },
-  monthPill: {
-    width: 62,
-    paddingVertical: 8,
-    borderRadius: radius.md,
-    backgroundColor: colors.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    alignItems: 'center',
-    gap: 1,
-  },
-  dailyHeader: { alignItems: 'center', justifyContent: 'space-between' },
-  dailyCard: { gap: spacing.md },
-  dailyKicker: { alignItems: 'center', gap: 6 },
-  dailyBars: { gap: 2 },
-  dailySlot: { flex: 1, minWidth: 0, alignItems: 'stretch', gap: 5 },
-  dailyPlot: { height: 54, justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 2 },
-  dailyBaseline: { position: 'absolute', height: StyleSheet.hairlineWidth, left: 0, right: 0, bottom: 3, backgroundColor: colors.borderStrong },
-  dailyBar: { width: '52%', maxWidth: 24, borderTopLeftRadius: 5, borderTopRightRadius: 5, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
-  dailyDot: { width: 5, height: 5, borderRadius: 3 },
-  dailyFoot: { gap: spacing.md, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  sectionRow: { alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md },
   txnRow: { alignItems: 'center', gap: spacing.md, padding: spacing.md },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: spacing.md },
 }));
