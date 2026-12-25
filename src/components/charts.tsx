@@ -1,9 +1,10 @@
 import React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { Icon } from './Icon';
 import { GrowBar, useReveal } from './motion';
-import { colors, radius, spacing } from '../theme';
-import { Text, useLayout } from './ui';
+import { colors, spacing } from '../theme';
+import { Text, useLayout, type IconName } from './ui';
 
 export interface Slice {
   value: number;
@@ -73,10 +74,36 @@ export function Donut({
           </Text>
         ) : null}
         {centerLabel ? (
-          <Text size={11} color={colors.muted} align="center">
+          <Text size={12} color={colors.muted} align="center">
             {centerLabel}
           </Text>
         ) : null}
+      </View>
+    </View>
+  );
+}
+
+export interface Share {
+  key: string;
+  value: number;
+  color: string;
+  icon: IconName;
+}
+
+/** The whole period as one bar, cut into its categories. Wide pieces carry their icon. */
+export function ShareStrip({ shares, height = 60 }: { shares: Share[]; height?: number }) {
+  const { row, isRTL } = useLayout();
+  const total = shares.reduce((sum, share) => sum + share.value, 0);
+  const swept = useReveal(800);
+  if (total <= 0) return null;
+  return (
+    <View style={{ height, borderRadius: 20, overflow: 'hidden' }}>
+      <View style={{ height, width: `${swept * 100}%`, alignSelf: isRTL ? 'flex-end' : 'flex-start', flexDirection: row, gap: 3 }}>
+        {shares.map((share) => (
+          <View key={share.key} style={{ flex: share.value / total, minWidth: 4, backgroundColor: share.color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+            {share.value / total > 0.1 ? <Icon name={share.icon} weight="duotone" size={24} color={colors.white} /> : null}
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -92,11 +119,14 @@ export function Bars({
   height = 110,
   color = colors.primary,
   mutedColor = colors.barIdle,
+  formatPeak,
 }: {
   data: BarDatum[];
   height?: number;
   color?: string;
   mutedColor?: string;
+  /** Writes the value over the tallest column. */
+  formatPeak?: (value: number) => string;
 }) {
   const { row } = useLayout();
   const max = Math.max(...data.map((d) => d.value), 1);
@@ -108,13 +138,17 @@ export function Bars({
           const isPeak = datum.value === max && max > 0;
           return (
             <View key={`${datum.label}-${index}`} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end' }}>
+              {isPeak && formatPeak ? <Text size={12} weight="semibold" align="center" numberOfLines={1} style={{ marginBottom: 4 }}>{formatPeak(datum.value)}</Text> : null}
               <GrowBar
                 delay={index * 40}
                 style={{
                   width: '100%',
-                  maxWidth: 34,
-                  height: Math.max(ratio * height, 3),
-                  borderRadius: radius.sm,
+                  maxWidth: 46,
+                  height: Math.max(ratio * (formatPeak ? height - 24 : height), 3),
+                  borderTopLeftRadius: 12,
+                  borderTopRightRadius: 12,
+                  borderBottomLeftRadius: 3,
+                  borderBottomRightRadius: 3,
                   backgroundColor: isPeak ? color : mutedColor,
                 }}
               />
@@ -125,7 +159,7 @@ export function Bars({
       <View style={{ flexDirection: row, marginTop: spacing.sm, gap: 6 }}>
         {data.map((datum, index) => (
           <View key={`${datum.label}-label-${index}`} style={{ flex: 1, alignItems: 'center' }}>
-            <Text size={10} color={colors.faint} align="center" numberOfLines={1}>
+            <Text size={12} color={colors.muted} align="center" numberOfLines={1}>
               {datum.label}
             </Text>
           </View>

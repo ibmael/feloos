@@ -1,36 +1,36 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import { colors, shadow, spacing, themedStyles } from '../theme';
-import { PressScale, motionAllowed } from './motion';
+import { PopIn, PressScale, motionAllowed } from './motion';
 import { Text, useLayout, type IconName } from './ui';
 import { useStore } from '../store';
 import type { TKey } from '../i18n';
 
 export type TabId = 'home' | 'reports' | 'budgets' | 'settings';
 
-const PILL = 52;
+const PILL = 56;
 
-const TABS: { id: TabId; icon: IconName; activeIcon: IconName; key: TKey }[] = [
-  { id: 'home', icon: 'home-variant-outline', activeIcon: 'home-variant', key: 'tabHome' },
-  { id: 'reports', icon: 'chart-box-outline', activeIcon: 'chart-box', key: 'tabReports' },
-  { id: 'budgets', icon: 'wallet-outline', activeIcon: 'wallet', key: 'tabBudgets' },
-  { id: 'settings', icon: 'cog-outline', activeIcon: 'cog', key: 'tabSettings' },
+const TABS: { id: TabId; icon: IconName; key: TKey }[] = [
+  { id: 'home', icon: 'home-variant-outline', key: 'tabHome' },
+  { id: 'reports', icon: 'chart-box-outline', key: 'tabReports' },
+  { id: 'budgets', icon: 'wallet-outline', key: 'tabBudgets' },
+  { id: 'settings', icon: 'cog-outline', key: 'tabSettings' },
 ];
 
 export function TabBar({
   active,
   onSelect,
-  onMic,
+  onAdd,
 }: {
   active: TabId;
   onSelect: (tab: TabId) => void;
-  onMic: () => void;
+  onAdd: () => void;
 }) {
   const { t } = useStore();
   const layout = useLayout();
   // The pill behind the active icon. Each tab reports its centre, so the pill lands
-  // right in both reading directions and around the microphone.
+  // right in both reading directions and around the add button.
   const [centres, setCentres] = useState<Partial<Record<TabId, number>>>({});
   const x = useRef(new Animated.Value(0)).current;
   const placed = useRef(false);
@@ -64,13 +64,16 @@ export function TabBar({
         accessibilityState={{ selected: isActive }}
       >
         <View style={styles.icon}>
-          <MaterialCommunityIcons
-            name={isActive ? tab.activeIcon : tab.icon}
-            size={22}
-            color={isActive ? colors.primary : colors.muted}
+          <PopIn key={isActive ? 'on' : 'off'} from={isActive ? 0.7 : 1}>
+          <Icon
+            name={tab.icon}
+            weight={isActive ? 'fill' : 'regular'}
+            size={24}
+            color={isActive ? colors.onBrand : colors.onBar}
           />
+          </PopIn>
         </View>
-        <Text size={11} weight={isActive ? 'semibold' : 'medium'} color={isActive ? colors.primary : colors.muted}>
+        <Text size={12} weight={isActive ? 'semibold' : 'medium'} color={isActive ? colors.brand : colors.onBar}>
           {t(tab.key)}
         </Text>
       </Pressable>
@@ -82,9 +85,9 @@ export function TabBar({
       <View style={[styles.bar, { flexDirection: layout.row }]}>
         {centre !== undefined ? <Animated.View style={[styles.pill, { transform: [{ translateX: x }] }]} /> : null}
         {left.map(renderTab)}
-        <View style={styles.micSlot}>
-          <PressScale onPress={onMic} scaleTo={0.92} accessibilityLabel={t('voiceEntry')} style={styles.mic}>
-            <MaterialCommunityIcons name="microphone" size={24} color={colors.white} />
+        <View style={styles.addSlot}>
+          <PressScale onPress={onAdd} scaleTo={0.92} accessibilityLabel={t('addExpense')} style={styles.add}>
+            <Icon name="plus" size={34} color={colors.white} />
           </PressScale>
         </View>
         {right.map(renderTab)}
@@ -102,11 +105,9 @@ const styles = themedStyles(() => StyleSheet.create({
   },
   bar: {
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: 26,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingVertical: spacing.sm,
+    backgroundColor: colors.bar,
+    borderRadius: 32,
+    paddingVertical: 10,
     paddingHorizontal: spacing.sm,
     ...shadow,
   },
@@ -117,29 +118,31 @@ const styles = themedStyles(() => StyleSheet.create({
     gap: 1,
     paddingVertical: 2,
   },
-  icon: { height: 30, justifyContent: 'center' },
+  icon: { height: 34, justifyContent: 'center' },
   pill: {
     position: 'absolute',
     left: 0,
-    top: spacing.sm + 2,
+    top: 12,
     width: PILL,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.primarySoft,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.brand,
   },
-  micSlot: {
+  addSlot: {
+    width: 74,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  add: {
     width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.coin,
+    // Cut out of the bar by a ring of the canvas.
+    borderWidth: 5,
+    borderColor: colors.canvas,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  mic: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.primaryButton,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -18,
-    ...shadow,
+    marginTop: -30,
   },
 }));

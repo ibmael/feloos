@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Icon, type IconName } from '../components/Icon';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import { Card, Chip, Field, Header, Screen, Text, useLayout, useKeyboardHeight } from '../components/ui';
+import { Card, CategoryBadge, Chip, Field, Text, useLayout, useKeyboardHeight } from '../components/ui';
+import { PressScale } from '../components/motion';
+import { categoryColor, categoryIcon } from '../lib/categories';
 import { useStore } from '../store';
 import { askData, type AskAnswer } from '../lib/askData';
+import { SubPage } from '../components/SubPage';
 import type { Nav } from '../nav';
 
 interface Turn {
@@ -20,7 +23,13 @@ export function Ask({ nav }: { nav: Nav }) {
   const [question, setQuestion] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
 
-  const suggestions = [t('q1'), t('q2'), t('q3'), t('q4'), t('q5')];
+  const suggestions: { text: string; icon: IconName; color: string }[] = [
+    { text: t('q1'), icon: categoryIcon('food'), color: categoryColor('food') },
+    { text: t('q2'), icon: 'chart-donut', color: categoryColor('bills') },
+    { text: t('q3'), icon: 'calendar', color: categoryColor('transport') },
+    { text: t('q4'), icon: categoryIcon('fuel'), color: categoryColor('fuel') },
+    { text: t('q5'), icon: 'storefront-outline', color: categoryColor('groceries') },
+  ];
 
   const ask = (text: string) => {
     const clean = text.trim();
@@ -31,34 +40,38 @@ export function Ask({ nav }: { nav: Nav }) {
   };
 
   return (
-    <Screen scroll={false}>
-      <Header title={t('askTitle')} subtitle={t('askSub')} onBack={nav.back} large />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 140, gap: spacing.md }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <SubPage
+      id="ask"
+      title={t('askTitle')}
+      onBack={nav.back}
+      scroll={false}
+      hero={
+        <>
+          <Text weight="bold" size={24} color={colors.onBrand} align={layout.textAlign}>{t('askHello')}</Text>
+          <Text size={13} color={colors.onBrandMuted} align={layout.textAlign}>{t('askSub')}</Text>
+        </>
+      }
+    >
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 140, gap: spacing.md }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {turns.length === 0 ? (
-          <Card style={{ gap: spacing.md, backgroundColor: colors.primaryFaint, borderColor: colors.primaryFaint }}>
-            <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-              <MaterialCommunityIcons name="message-text-outline" size={18} color={colors.primary} />
-              <Text weight="semibold" size={14} color={colors.primary}>
-                {t('tryAsking')}
-              </Text>
-            </View>
-            <View style={{ gap: spacing.sm }}>
-              {suggestions.map((item) => (
-                <Pressable key={item} onPress={() => ask(item)} style={[styles.suggestion, { flexDirection: layout.row }]}>
-                  <Text size={13} color={colors.inkSoft} align={layout.textAlign} style={{ flex: 1 }}>
-                    {item}
+          <View style={{ gap: spacing.sm }}>
+            {suggestions.map((item) => (
+              <PressScale key={item.text} onPress={() => ask(item.text)}>
+                <View style={[styles.suggestion, { flexDirection: layout.row }]}>
+                  <CategoryBadge icon={item.icon} color={item.color} />
+                  <Text size={15} weight="medium" align={layout.textAlign} style={{ flex: 1 }}>
+                    {item.text}
                   </Text>
-                  <MaterialCommunityIcons name={layout.isRTL ? 'arrow-left' : 'arrow-right'} size={16} color={colors.primary} />
-                </Pressable>
-              ))}
-            </View>
-          </Card>
+                </View>
+              </PressScale>
+            ))}
+          </View>
         ) : (
           turns.map((turn) => (
             <View key={turn.id} style={{ gap: spacing.sm }}>
               <View style={{ flexDirection: layout.row, justifyContent: layout.end }}>
                 <View style={styles.question}>
-                  <Text size={13} color={colors.white} align={layout.textAlign}>
+                  <Text size={13} color={colors.onPrimary} align={layout.textAlign}>
                     {turn.question}
                   </Text>
                 </View>
@@ -66,7 +79,7 @@ export function Ask({ nav }: { nav: Nav }) {
               <Card style={{ gap: spacing.sm }}>
                 {turn.answer ? (
                   <>
-                    <Text size={14} weight="medium" align={layout.textAlign}>
+                    <Text size={18} weight="semibold" align={layout.textAlign}>
                       {turn.answer.headline}
                     </Text>
                     {turn.answer.detail ? (
@@ -80,7 +93,7 @@ export function Ask({ nav }: { nav: Nav }) {
                           {row.label}
                         </Text>
                         {row.meta ? (
-                          <Text size={11} color={colors.faint}>
+                          <Text size={12} color={colors.faint}>
                             {row.meta}
                           </Text>
                         ) : null}
@@ -102,7 +115,7 @@ export function Ask({ nav }: { nav: Nav }) {
         {turns.length > 0 ? (
           <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm }}>
             {suggestions.slice(0, 3).map((item) => (
-              <Chip key={item} label={item} onPress={() => ask(item)} />
+              <Chip key={item.text} label={item.text} onPress={() => ask(item.text)} />
             ))}
           </View>
         ) : null}
@@ -118,25 +131,25 @@ export function Ask({ nav }: { nav: Nav }) {
             returnKeyType="send"
           />
         </View>
-        <Pressable onPress={() => ask(question)} style={styles.sendBtn}>
-          <MaterialCommunityIcons name="arrow-up" size={20} color={colors.white} />
+        <Pressable onPress={() => ask(question)} style={styles.sendBtn} accessibilityRole="button" accessibilityLabel={t('send')}>
+          <Icon name="arrow-up" size={20} color={colors.onPrimary} />
         </Pressable>
       </View>
-    </Screen>
+    </SubPage>
   );
 }
 
 const styles = themedStyles(() => StyleSheet.create({
   suggestion: {
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.md,
     backgroundColor: colors.card,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
+    paddingVertical: 10,
   },
   question: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryButton,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
@@ -157,8 +170,8 @@ const styles = themedStyles(() => StyleSheet.create({
   sendBtn: {
     width: 48,
     height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
+    borderRadius: 24,
+    backgroundColor: colors.primaryButton,
     alignItems: 'center',
     justifyContent: 'center',
   },

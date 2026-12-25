@@ -3,13 +3,13 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } 
 import * as ImagePicker from 'expo-image-picker';
 import { withExternalIntent } from '../lib/externalIntent';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { colors, radius, spacing, themedStyles } from '../theme';
-import { Button, Card, Chip, Field, Text, useLayout } from '../components/ui';
+import { CategoryBadge, Button, Card, Chip, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
 import { ocrAvailable, readReceiptText, type OcrAttempt, type OcrFailure } from '../lib/ocr';
 import { explicitReceiptTotals, normalizeDigits, parseReceiptText, readReceiptAmount, type ReceiptDraft } from '../lib/receipt';
-import { SPEND_CATEGORIES, categoryColor, categoryIcon, categoryTint, type CategoryId } from '../lib/categories';
+import { SPEND_CATEGORIES, categoryColor, categoryIcon, type CategoryId } from '../lib/categories';
 import { CURRENCIES } from '../lib/money';
 import { fromISO, isoDate } from '../lib/dates';
 import type { Nav } from '../nav';
@@ -139,8 +139,8 @@ export function Receipt({ nav }: { nav: Nav }) {
   };
 
   const closeButton = (
-    <Pressable onPress={phase === 'review' || phase === 'intro' ? nav.back : () => setPhase('intro')} style={styles.closeBtn} hitSlop={8}>
-      <MaterialCommunityIcons name="close" size={20} color={colors.ink} />
+    <Pressable onPress={phase === 'review' || phase === 'intro' ? nav.back : () => setPhase('intro')} style={styles.closeBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('close')}>
+      <Icon name="close" size={20} color={colors.ink} />
     </Pressable>
   );
 
@@ -148,14 +148,14 @@ export function Receipt({ nav }: { nav: Nav }) {
     return (
       <View style={styles.cameraRoot}>
         <View style={[styles.cameraHeader, { flexDirection: layout.row }]}>
-          <Pressable onPress={() => setPhase('intro')} style={styles.closeBtn} hitSlop={8}>
-            <MaterialCommunityIcons name="close" size={20} color={colors.ink} />
+          <Pressable onPress={() => setPhase('intro')} style={styles.closeBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('close')}>
+            <Icon name="close" size={20} color={colors.ink} />
           </Pressable>
           <Text weight="semibold" size={16} style={{ flex: 1 }} align="center">
             {t('receiptTitle')}
           </Text>
-          <Pressable onPress={pickFromLibrary} style={styles.closeBtn} hitSlop={8}>
-            <MaterialCommunityIcons name="image-multiple-outline" size={19} color={colors.ink} />
+          <Pressable onPress={pickFromLibrary} style={styles.closeBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('receiptGallery')}>
+            <Icon name="image-multiple-outline" size={19} color={colors.ink} />
           </Pressable>
         </View>
 
@@ -180,11 +180,11 @@ export function Receipt({ nav }: { nav: Nav }) {
             <Pressable onPress={shoot} style={styles.shutter} accessibilityLabel={t('receiptCamera')}>
               <View style={styles.shutterInner} />
             </Pressable>
-            <Pressable onPress={pickFromLibrary} style={styles.galleryBtn}>
-              <MaterialCommunityIcons name="image-outline" size={20} color={colors.inkSoft} />
+            <Pressable onPress={pickFromLibrary} style={styles.galleryBtn} accessibilityRole="button" accessibilityLabel={t('receiptGallery')}>
+              <Icon name="image-outline" size={20} color={colors.inkSoft} />
             </Pressable>
           </View>
-          <Text size={11} color={colors.faint} align="center">
+          <Text size={12} color={colors.faint} align="center">
             {t('receiptOnDevice')}
           </Text>
         </View>
@@ -225,7 +225,7 @@ export function Receipt({ nav }: { nav: Nav }) {
         <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
           <Card style={{ gap: spacing.md, alignItems: 'center', paddingVertical: spacing.xxl }}>
             <View style={styles.heroIcon}>
-              <MaterialCommunityIcons name="receipt-text-outline" size={26} color={colors.primary} />
+              <Icon name="receipt-text-outline" size={26} color={colors.primary} />
             </View>
             <Text weight="bold" size={17} align="center">
               {t('receiptHeadline')}
@@ -243,7 +243,7 @@ export function Receipt({ nav }: { nav: Nav }) {
           {!available ? (
             <Card tone="muted" style={{ gap: spacing.sm }}>
               <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-                <MaterialCommunityIcons name="information-outline" size={18} color={colors.inkSoft} />
+                <Icon name="information-outline" size={18} color={colors.inkSoft} />
                 <Text weight="semibold" size={13} style={{ flex: 1 }} align={layout.textAlign}>
                   {t('receiptUnavailableTitle')}
                 </Text>
@@ -279,13 +279,13 @@ export function Receipt({ nav }: { nav: Nav }) {
         {notice ? (
           <Card style={{ backgroundColor: colors.warnSoft, borderColor: colors.warnSoft, gap: spacing.sm }}>
             <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-              <MaterialCommunityIcons name="alert-outline" size={18} color={colors.warn} />
+              <Icon name="alert-outline" size={18} color={colors.warn} />
               <Text size={12} color={colors.warn} style={{ flex: 1 }} align={layout.textAlign}>
                 {notice}
               </Text>
             </View>
             {failure ? (
-              <Text size={10} color={colors.faint} align={layout.textAlign} selectable numberOfLines={4}>
+              <Text size={12} color={colors.faint} align={layout.textAlign} selectable numberOfLines={4}>
                 {failure.detail}
               </Text>
             ) : null}
@@ -293,7 +293,7 @@ export function Receipt({ nav }: { nav: Nav }) {
         ) : (
           <Card style={{ backgroundColor: colors.positiveSoft, borderColor: colors.positiveSoft }}>
             <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-              <MaterialCommunityIcons name="check-circle-outline" size={18} color={colors.positive} />
+              <Icon name="check-circle-outline" size={18} color={colors.positive} />
               <Text size={12} color={colors.positive} style={{ flex: 1 }} align={layout.textAlign}>
                 {t('receiptReadOk')}
               </Text>
@@ -303,7 +303,7 @@ export function Receipt({ nav }: { nav: Nav }) {
 
         {draft?.lines.length ? (
           <Pressable onPress={() => setRawOpen((open) => !open)} style={styles.rawToggle}>
-            <MaterialCommunityIcons name={rawOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
+            <Icon name={rawOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
             <Text size={12} color={colors.muted} weight="medium">
               {t('receiptRawText')}
             </Text>
@@ -312,7 +312,7 @@ export function Receipt({ nav }: { nav: Nav }) {
         {rawOpen && draft?.lines.length ? (
           <Card tone="muted" style={{ gap: 2 }}>
             {draft.lines.slice(0, 80).map((line, index) => (
-              <Text key={`${index}-${line}`} size={11} color={colors.inkSoft} align={layout.textAlign} selectable>
+              <Text key={`${index}-${line}`} size={12} color={colors.inkSoft} align={layout.textAlign} selectable>
                 {line}
               </Text>
             ))}
@@ -335,7 +335,7 @@ export function Receipt({ nav }: { nav: Nav }) {
             {draft?.suggestedTotal !== undefined && !amount ? (
               <Chip label={t('receiptSuggested', {value: draft.suggestedTotal})} icon="calculator-variant-outline" onPress={() => setAmount(draft.suggestedTotal!.toFixed(2))} />
             ) : null}
-            <Text size={11} color={colors.faint} align={layout.textAlign}>
+            <Text size={12} color={colors.faint} align={layout.textAlign}>
               {account ? `${state.settings.currency} · ${account.name}` : ''}
               {engine ? ` · ${t(engine === 'tesseract' ? 'receiptEngineTesseract' : 'receiptEngineMlkit')}` : ''}
             </Text>
@@ -357,10 +357,8 @@ export function Receipt({ nav }: { nav: Nav }) {
                   onPress={() => setCategory(cat.id)}
                   style={[styles.gridItem, active && { borderColor: colors.primary, backgroundColor: colors.primaryFaint }]}
                 >
-                  <View style={[styles.gridBadge, { backgroundColor: active ? colors.white : categoryTint(cat.id) }]}>
-                    <MaterialCommunityIcons name={categoryIcon(cat.id) as never} size={16} color={categoryColor(cat.id)} />
-                  </View>
-                  <Text size={10} align="center" numberOfLines={2} color={active ? colors.primary : colors.inkSoft}>
+                  <CategoryBadge icon={categoryIcon(cat.id)} color={categoryColor(cat.id)} size={36} />
+                  <Text size={12} align="center" numberOfLines={2} color={active ? colors.primary : colors.inkSoft}>
                     {t(`cat.${cat.id}` as 'cat.food')}
                   </Text>
                 </Pressable>
@@ -411,7 +409,7 @@ const styles = themedStyles(() => StyleSheet.create({
     backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1.5,
     borderColor: colors.border,
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
@@ -459,7 +457,7 @@ const styles = themedStyles(() => StyleSheet.create({
     backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1.5,
     borderColor: colors.border,
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -468,14 +466,13 @@ const styles = themedStyles(() => StyleSheet.create({
     aspectRatio: 1.05,
     borderRadius: radius.md,
     backgroundColor: colors.card,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1.5,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
     padding: 4,
   },
-  gridBadge: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   accountChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -484,7 +481,7 @@ const styles = themedStyles(() => StyleSheet.create({
     height: 36,
     borderRadius: radius.pill,
     backgroundColor: colors.card,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1.5,
     borderColor: colors.border,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },

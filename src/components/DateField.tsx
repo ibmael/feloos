@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import { Sheet, Text, useLayout } from './ui';
 import { useStore } from '../store';
 import { colors, radius, spacing } from '../theme';
@@ -29,12 +29,15 @@ export function DateField({
   onChange,
   allowEmpty = false,
   hint,
+  plain = false,
 }: {
   label: string;
   value: string;
   onChange: (iso: string) => void;
   allowEmpty?: boolean;
   hint?: string;
+  /** One line inside a list card, instead of a boxed field. */
+  plain?: boolean;
 }) {
   const { t, lang } = useStore();
   const layout = useLayout();
@@ -74,7 +77,18 @@ export function DateField({
 
   return (
     <>
-      <Pressable
+      {plain ? (
+        <Pressable
+          onPress={openSheet}
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: ${value ? dateLabel(value, lang) : t('pickDate')}`}
+          style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md, minHeight: 54 }}
+        >
+          <Icon name="calendar" size={21} color={colors.primary} />
+          <Text size={15} style={{ flex: 1 }} align={layout.textAlign}>{label}</Text>
+          <Text size={15} weight="semibold">{value === today ? t('today') : value ? dateLabel(value, lang) : t('pickDate')}</Text>
+        </Pressable>
+      ) : <Pressable
         onPress={openSheet}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value ? dateLabel(value, lang) : t('pickDate')}`}
@@ -88,40 +102,40 @@ export function DateField({
           paddingVertical: spacing.sm + 2,
         }}
       >
-        <Text size={11} color={colors.muted} align={layout.textAlign}>
+        <Text size={12} color={colors.muted} align={layout.textAlign}>
           {label}
         </Text>
         <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-          <MaterialCommunityIcons name="calendar-blank-outline" size={18} color={colors.primary} />
+          <Icon name="calendar-blank-outline" size={18} color={colors.primary} />
           <Text weight="semibold" size={14} style={{ flex: 1 }} align={layout.textAlign}>
             {value ? dateLabel(value, lang) : t('pickDate')}
           </Text>
-          <MaterialCommunityIcons name="chevron-down" size={18} color={colors.faint} />
+          <Icon name="chevron-down" size={18} color={colors.faint} />
         </View>
         {hint ? (
-          <Text size={11} color={colors.danger} align={layout.textAlign}>
+          <Text size={12} color={colors.danger} align={layout.textAlign}>
             {hint}
           </Text>
         ) : null}
-      </Pressable>
+      </Pressable>}
 
-      <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={label} icon="calendar">
         <View style={{ gap: spacing.md }}>
           <View style={{ flexDirection: layout.row, alignItems: 'center', justifyContent: 'space-between' }}>
             <Pressable onPress={() => shift(-1)} hitSlop={10} accessibilityLabel={t('previousMonth')}>
-              <MaterialCommunityIcons name={layout.isRTL ? 'chevron-right' : 'chevron-left'} size={22} color={colors.primary} />
+              <Icon name={layout.isRTL ? 'chevron-right' : 'chevron-left'} size={22} color={colors.primary} />
             </Pressable>
             <Text weight="bold" size={15}>
               {monthLabel(cursor, lang)}
             </Text>
             <Pressable onPress={() => shift(1)} hitSlop={10} accessibilityLabel={t('nextMonth')}>
-              <MaterialCommunityIcons name={layout.isRTL ? 'chevron-left' : 'chevron-right'} size={22} color={colors.primary} />
+              <Icon name={layout.isRTL ? 'chevron-left' : 'chevron-right'} size={22} color={colors.primary} />
             </Pressable>
           </View>
 
           <View style={{ flexDirection: layout.row }}>
             {[0, 1, 2, 3, 4, 5, 6].map((index) => (
-              <Text key={index} size={11} color={colors.faint} align="center" style={{ flex: 1 }}>
+              <Text key={index} size={12} color={colors.faint} align="center" style={{ flex: 1 }}>
                 {weekday(index)}
               </Text>
             ))}
@@ -148,13 +162,13 @@ export function DateField({
                         borderRadius: radius.sm,
                         alignItems: 'center',
                         justifyContent: 'center',
-                        backgroundColor: active ? colors.primary : isToday ? colors.primaryFaint : 'transparent',
+                        backgroundColor: active ? colors.primaryButton : isToday ? colors.primaryFaint : 'transparent',
                       }}
                     >
                       <Text
                         size={13}
                         weight={active || isToday ? 'semibold' : 'regular'}
-                        color={active ? colors.white : isToday ? colors.primary : colors.ink}
+                        color={active ? colors.onPrimary : isToday ? colors.primary : colors.ink}
                       >
                         {day}
                       </Text>

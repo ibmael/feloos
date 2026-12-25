@@ -1,8 +1,9 @@
 /**
  * Design tokens for Feloos.
- * Calm, card-based visual language: soft off-white canvas, white cards with
- * hairline borders, one teal accent, generous spacing. One deep teal brand panel per
- * screen at most, with a gold coin as its only bright note.
+ * The look comes from Egyptian banknotes and juice shops: a mango panel engraved with
+ * a banknote rosette, petrol ink, a guava coin, and categories in fruit-bright discs.
+ * Neutrals are warm and tints are pale mango; green only ever means money coming in.
+ * One mango panel per screen at most; everything around it stays flat and quiet.
  */
 import { Platform, TextStyle } from 'react-native';
 
@@ -33,86 +34,101 @@ export interface Palette {
   danger: string;
   dangerSoft: string;
   white: string;
+  /** Text and icons on `primaryButton`. */
+  onPrimary: string;
   /** Chart columns that are not the one being looked at. */
   barIdle: string;
-  /** The launch screen, the lock and the balance panel. White text sits on it. */
+  /** Mango: the launch screen, the lock and the balance panel. Petrol ink sits on it. */
   brand: string;
+  onBrand: string;
   onBrandMuted: string;
   onBrandDanger: string;
-  /** The coin in the mark, and the one main action on a brand panel. */
+  /** A lighter patch of the panel, behind its small buttons. */
+  onBrandSoft: string;
+  /** The engraved rosette on a brand panel. */
+  brandLine: string;
+  /** The coin in the mark, and the microphone. */
   coin: string;
   coinEdge: string;
-  onCoin: string;
+  /** The floating tab bar. */
+  bar: string;
+  onBar: string;
   overlay: string;
 }
 
-/** Off-white canvas, white cards, one teal accent. */
-export const lightPalette: Palette = {
-  canvas: '#F5F7F9',
-  card: '#FFFFFF',
-  cardMuted: '#FAFBFC',
-  border: '#EAEFF3',
-  borderStrong: '#DCE4EA',
-  ink: '#0F1A22',
-  inkSoft: '#3D4C57',
-  muted: '#6C7C89',
-  faint: '#9BA8B3',
-  primary: '#0E7490',
-  primaryDark: '#0A5A72',
-  primaryButton: '#0E7490',
-  primarySoft: '#E6F3F7',
-  primaryFaint: '#F1F8FA',
-  positive: '#12805C',
-  positiveSoft: '#E4F4EE',
-  warn: '#B7791F',
-  warnSoft: '#FCF3E3',
-  danger: '#C2413C',
-  dangerSoft: '#FBEDEC',
+const PETROL = '#0A2E2F';
+const MANGO = '#FFC42E';
+
+/** What does not change with the theme: the mango panel and the coin. */
+const brand = {
   white: '#FFFFFF',
-  barIdle: '#A9CBD6',
-  brand: '#0B4F60',
-  onBrandMuted: '#B5D5DD',
-  onBrandDanger: '#FFB9B2',
-  coin: '#F4B740',
-  coinEdge: '#C98A17',
-  onCoin: '#2B1D00',
-  overlay: 'rgba(10, 24, 32, 0.42)',
+  brand: MANGO,
+  onBrand: PETROL,
+  onBrandMuted: '#5F4300',
+  onBrandDanger: '#9E1B10',
+  onBrandSoft: '#FFDF8F',
+  brandLine: '#F09A00',
+  coin: '#F2503F',
+  coinEdge: '#B32A1C',
 };
 
-/**
- * A calm near-black canvas with cards a shade above it. The teal is lifted so it
- * keeps its contrast on dark, and text sits at two clear levels.
- */
+export const lightPalette: Palette = {
+  ...brand,
+  canvas: '#F7F5F0',
+  card: '#FFFFFF',
+  cardMuted: '#F8F6F1',
+  border: '#ECE7DC',
+  borderStrong: '#D6CEBE',
+  ink: PETROL,
+  inkSoft: '#334445',
+  muted: '#5B6464',
+  faint: '#636B6A',
+  primary: PETROL,
+  primaryDark: '#051C1D',
+  primaryButton: PETROL,
+  onPrimary: '#FFFFFF',
+  primarySoft: '#FFE6A6',
+  primaryFaint: '#FFF3D4',
+  positive: '#0A7A4F',
+  positiveSoft: '#EEF3E4',
+  warn: '#8F5400',
+  warnSoft: '#FFEFC7',
+  danger: '#C52E22',
+  dangerSoft: '#FFE5E0',
+  barIdle: '#F3DFAE',
+  bar: PETROL,
+  onBar: '#D8D2C4',
+  overlay: 'rgba(6, 30, 31, 0.5)',
+};
+
+/** Deep petrol instead of black, so the mango still looks fresh at night. */
 export const darkPalette: Palette = {
-  canvas: '#0C1418',
-  card: '#141F25',
-  cardMuted: '#111A1F',
-  border: '#23323B',
-  borderStrong: '#2E4049',
-  ink: '#EAF1F5',
-  inkSoft: '#C2D0D8',
-  muted: '#8CA0AB',
-  faint: '#6B7F8A',
-  primary: '#3FB6D4',
-  primaryDark: '#2A93AD',
-  primaryButton: '#1F7E95',
-  primarySoft: '#123039',
-  primaryFaint: '#0F252C',
-  positive: '#3FBF92',
-  positiveSoft: '#10281F',
-  warn: '#E0A93F',
-  warnSoft: '#2A2213',
-  danger: '#F0786F',
-  dangerSoft: '#2C1614',
-  white: '#FFFFFF',
-  barIdle: '#2C5663',
-  brand: '#0D4351',
-  onBrandMuted: '#A9C9D2',
-  onBrandDanger: '#FFB9B2',
-  coin: '#F4B740',
-  coinEdge: '#C98A17',
-  onCoin: '#2B1D00',
-  overlay: 'rgba(0, 0, 0, 0.6)',
+  ...brand,
+  canvas: '#0B1C1E',
+  card: '#15292B',
+  cardMuted: '#102224',
+  border: '#25393B',
+  borderStrong: '#425658',
+  ink: '#FBF8F1',
+  inkSoft: '#DDD9CF',
+  muted: '#B7B4AA',
+  faint: '#A6A399',
+  primary: '#FFCB4D',
+  primaryDark: '#E5AC20',
+  primaryButton: MANGO,
+  onPrimary: PETROL,
+  primarySoft: '#453B1E',
+  primaryFaint: '#2C2E24',
+  positive: '#56D8A0',
+  positiveSoft: '#1B352D',
+  warn: '#FFB057',
+  warnSoft: '#3A3113',
+  danger: '#FF8E80',
+  dangerSoft: '#43231F',
+  barIdle: '#544D35',
+  bar: '#1D3436',
+  onBar: '#D8D2C4',
+  overlay: 'rgba(1, 14, 15, 0.7)',
 };
 
 let activeScheme: Scheme = 'light';
@@ -162,50 +178,40 @@ export const spacing = {
 } as const;
 
 export const radius = {
-  sm: 10,
-  md: 14,
-  lg: 18,
-  xl: 24,
+  sm: 12,
+  md: 18,
+  lg: 26,
+  xl: 34,
   pill: 999,
 } as const;
 
+/** Only for what floats: the tab bar, the microphone, toasts and the segment thumb. */
 export const shadow = Platform.select({
-  ios: {
-    shadowColor: '#0B2A3A',
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  android: { elevation: 2 },
-  default: { boxShadow: '0 4px 18px rgba(11,42,58,0.06)' } as object,
+  ios: { shadowColor: '#062324', shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
+  android: { elevation: 4 },
+  default: { boxShadow: '0 8px 22px rgba(6,35,36,0.16)' } as object,
 }) as object;
 
-const enFamily = {
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
+/** One family for both languages, so Arabic and English numbers share a drawing. */
+const families = {
+  regular: 'Alexandria_400Regular',
+  medium: 'Alexandria_500Medium',
+  semibold: 'Alexandria_600SemiBold',
+  bold: 'Alexandria_800ExtraBold',
 };
 
-const arFamily = {
-  regular: 'Cairo_400Regular',
-  medium: 'Cairo_500Medium',
-  semibold: 'Cairo_600SemiBold',
-  bold: 'Cairo_700Bold',
-};
+export type Weight = keyof typeof families;
 
-export type Weight = keyof typeof enFamily;
-
-export function family(lang: Lang, weight: Weight = 'regular'): string {
-  return (lang === 'ar' ? arFamily : enFamily)[weight];
+export function family(weight: Weight = 'regular'): string {
+  return families[weight];
 }
 
 /** Type scale. Sizes stay the same across languages; Arabic gets a touch more leading. */
 export function type(lang: Lang, weight: Weight = 'regular', size = 15): TextStyle {
   return {
-    fontFamily: family(lang, weight),
+    fontFamily: family(weight),
     fontSize: size,
-    lineHeight: Math.round(size * (lang === 'ar' ? 1.55 : 1.35)),
+    lineHeight: Math.round(size * (lang === 'ar' ? 1.5 : 1.35)),
     color: colors.ink,
   };
 }

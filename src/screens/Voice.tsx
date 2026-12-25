@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { colors, radius, spacing, themedStyles } from '../theme';
 import { Button, Card, Field, Text, useLayout } from '../components/ui';
 import { useStore } from '../store';
@@ -193,8 +193,8 @@ export function Voice({ nav }: { nav: Nav }) {
   return (
     <View style={styles.root}>
       <View style={[styles.header, { flexDirection: layout.row }]}>
-        <Pressable onPress={nav.back} style={styles.close} hitSlop={8}>
-          <MaterialCommunityIcons name="close" size={20} color={colors.ink} />
+        <Pressable onPress={nav.back} style={styles.close} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('close')}>
+          <Icon name="close" size={20} color={colors.ink} />
         </Pressable>
         <Text weight="semibold" size={16}>
           {t('voiceTitle')}
@@ -230,10 +230,10 @@ export function Voice({ nav }: { nav: Nav }) {
           ))}
           <Pressable
             onPress={start}
-            style={[styles.mic, listening && { backgroundColor: colors.danger }]}
+            style={styles.mic}
             accessibilityLabel={listening ? t('voiceStop') : t('voiceTap')}
           >
-            <MaterialCommunityIcons name={listening ? 'stop' : 'microphone'} size={40} color={colors.white} />
+            <Icon name={listening ? 'stop' : 'microphone'} weight="duotone" size={52} color={colors.white} />
           </Pressable>
         </View>
         <Text size={13} weight="medium" color={listening ? colors.danger : colors.inkSoft}>
@@ -271,19 +271,19 @@ export function Voice({ nav }: { nav: Nav }) {
             </Text>
             <View style={{ flexDirection: layout.row, gap: spacing.sm, flexWrap: 'wrap' }}>
               <View style={styles.tag}>
-                <Text size={11} weight="medium" color={colors.primary}>
+                <Text size={12} weight="medium" color={colors.primary}>
                   {t(`cat.${parsed.category}` as 'cat.food')}
                 </Text>
               </View>
               {parsed.merchant ? (
                 <View style={styles.tag}>
-                  <Text size={11} weight="medium" color={colors.primary}>
+                  <Text size={12} weight="medium" color={colors.primary}>
                     {parsed.merchant}
                   </Text>
                 </View>
               ) : null}
               <View style={styles.tag}>
-                <Text size={11} weight="medium" color={colors.primary}>
+                <Text size={12} weight="medium" color={colors.primary}>
                   {account?.name}
                 </Text>
               </View>
@@ -306,7 +306,7 @@ const styles = themedStyles(() => StyleSheet.create({
     backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1.5,
     borderColor: colors.border,
   },
   micWrap: { alignItems: 'center', justifyContent: 'center' },
@@ -315,13 +315,13 @@ const styles = themedStyles(() => StyleSheet.create({
     width: 132,
     height: 132,
     borderRadius: 66,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.coin,
   },
   mic: {
     width: 108,
     height: 108,
     borderRadius: 54,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.coin,
     alignItems: 'center',
     justifyContent: 'center',
   },

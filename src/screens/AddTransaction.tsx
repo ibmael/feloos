@@ -1,27 +1,37 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing, themedStyles } from '../theme';
-import { Button, Card, Chip, Field, Sheet, Segmented, Text, useLayout } from '../components/ui';
+import React, { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { PopIn } from '../components/motion';
+import { Icon } from '../components/Icon';
+import { colors, family, radius, spacing, themedStyles } from '../theme';
+import { Button, Card, CategoryBadge, Chip, CountryBadge, Field, IconButton, Sheet, Segmented, Text, useKeyboardHeight, useLayout, type IconName } from '../components/ui';
+import { DateField } from '../components/DateField';
+import { Rosette } from '../components/Rosette';
 import { useStore } from '../store';
-import { CATEGORIES, categoryColor, categoryIcon, categoryTint, SPEND_CATEGORIES, INCOME_CATEGORIES, type CategoryId } from '../lib/categories';
-import { parseExpenseSentence } from '../lib/parseExpense';
-import { CURRENCIES, parseAmount, type CurrencyCode } from '../lib/money';
+import { categoryColor, categoryIcon, SPEND_CATEGORIES, INCOME_CATEGORIES, type CategoryId } from '../lib/categories';
+import { CURRENCIES, CURRENCY_CODES, currencyToken, formatMoney, typedAmount, type CurrencyCode } from '../lib/money';
+import { frequentCategories, usualAmounts } from '../lib/selectors';
+import { isoDate } from '../lib/dates';
 import type { Capture, Txn } from '../types';
 import type { Nav } from '../nav';
-import { convert } from '../lib/money';
-import { DateField } from '../components/DateField';
-import { isoDate } from '../lib/dates';
 
-export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: Nav; capture?: Capture; savedTxn?: Txn; focusAmount?: boolean }) {
-  const { state, t, lang, actions } = useStore();
+/** Categories shown before "more": with it they fill two rows. */
+const FIRST = 7;
+
+export function AddTransaction({ nav, capture, savedTxn, startCategory }: { nav: Nav; capture?: Capture; savedTxn?: Txn; startCategory?: CategoryId }) {
+  const { state, t, lang, num, actions } = useStore();
   const layout = useLayout();
+  const { width, fontScale } = useWindowDimensions();
+  const keyboard = useKeyboardHeight();
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const original = capture ?? savedTxn;
   const isReview = Boolean(original);
   const [kind, setKind] = useState<Txn['kind']>(original?.kind ?? 'expense');
-  const [digits, setDigits] = useState(original ? String(convert(original.amount, original.currency, state.settings.currency)) : '');
-  const [entryCurrency, setEntryCurrency] = useState<CurrencyCode | undefined>(original ? state.settings.currency : undefined);
-  const [category, setCategory] = useState<CategoryId>(original?.category ?? 'food');
+  // A saved record keeps the currency it was paid in.
+  const [digits, setDigits] = useState(original ? String(Number(original.amount.toFixed(2))) : '');
+  const [currency, setCurrency] = useState<CurrencyCode>(original?.currency ?? state.settings.currency);
+  const [category, setCategory] = useState<CategoryId | undefined>(original?.category ?? startCategory);
+  const [choosing, setChoosing] = useState(!category);
+  const [showAll, setShowAll] = useState(false);
   const matches = capture ? state.accounts.filter((a) => a.currency === capture.currency) : [];
   const [accountId, setAccountId] = useState(savedTxn?.accountId ?? (capture ? (matches.length === 1 ? matches[0].id : '') : state.accounts[0]?.id ?? ''));
   const [note, setNote] = useState(savedTxn?.note ?? capture?.source ?? '');
@@ -29,295 +39,257 @@ export function AddTransaction({ nav, capture, savedTxn, focusAmount }: { nav: N
   const [date, setDate] = useState(savedTxn?.date ?? (capture ? isoDate(new Date(capture.postedAt)) : isoDate(new Date())));
   const [outside, setOutside] = useState(Boolean(savedTxn?.pot));
   const [pot, setPot] = useState(savedTxn?.pot ?? '');
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sheet, setSheet] = useState<'currency' | 'account' | 'note' | 'delete' | null>(null);
   const pots = [...new Set(state.txns.flatMap((txn) => txn.pot ? [txn.pot] : []))];
-  const [quick, setQuick] = useState('');
-  const [parsedHint, setParsedHint] = useState<string | null>(null);
 
-  const amount = /^[0-9٠-٩۰-۹]+(?:[.,٫][0-9٠-٩۰-۹]{1,2})?$/.test(digits) ? parseAmount(digits.replace(',', '.')) ?? 0 : 0;
+  const amount = Number(digits) || 0;
+  // As typed, in the chosen currency: `money` would convert it to the main one.
+  const typed = formatMoney(amount, currency, lang);
   const isWithdrawal = kind === 'withdrawal';
-  const categories = kind === 'expense' ? SPEND_CATEGORIES : INCOME_CATEGORIES;
-  const account = state.accounts.find((a) => a.id === accountId) ?? (isReview ? undefined : state.accounts[0]);
+  const account = state.accounts.find((a) => a.id === accountId);
+  const needsCategory = !isWithdrawal && !category;
+  const usual = category && !isWithdrawal && !isReview ? usualAmounts(state, category, currency) : [];
 
-  const readQuick = () => {
-    if (!quick.trim()) return;
-    const parsed = parseExpenseSentence(quick);
-    if (parsed.amount) setDigits(String(parsed.amount));
-    if (parsed.category) setCategory(parsed.category);
-    if (parsed.kind === 'income') setKind('income');
-    if (parsed.merchant) setMerchant(parsed.merchant);
-    if (parsed.note && !note) setNote(parsed.note);
-    setParsedHint(
-      [parsed.amount ? String(parsed.amount) : null, parsed.currency ?? account?.currency, t(`cat.${parsed.category}` as 'cat.food')]
-        .filter(Boolean)
-        .join(' · ')
-    );
-  };
+  const first = kind === 'expense' ? frequentCategories(state, FIRST) : INCOME_CATEGORIES.map((cat) => cat.id);
+  const rest = SPEND_CATEGORIES.map((cat) => cat.id).filter((id) => !first.includes(id));
+  const shown = kind === 'expense' && showAll ? [...first, ...rest] : first;
 
   const save = () => {
-    if (!amount || !account) return;
-    const input = {
+    if (!amount || !account || needsCategory) return;
+    const entry = {
       amount,
-      currency: entryCurrency ?? state.settings.currency,
+      currency,
       date,
       kind,
-      category: kind === 'withdrawal' ? 'other' as const : category,
+      category: isWithdrawal || !category ? 'other' as const : category,
       accountId: account.id,
       note,
-      merchant: merchant.trim() || (!isReview ? note : '') || undefined,
+      merchant: merchant.trim() || (!isReview ? note.trim() : '') || undefined,
       pot: outside ? pot.trim() : undefined,
-      source: quick.trim() ? 'voice' as const : 'manual' as const,
+      source: 'manual' as const,
     };
     if (savedTxn) {
-      actions.updateTxn(savedTxn.id, input);
+      actions.updateTxn(savedTxn.id, entry);
       actions.showToast({ tone: 'info', title: t('captureAddedToast') });
     } else if (capture) {
-      actions.acceptCapture(capture.id, input);
+      actions.acceptCapture(capture.id, entry);
       actions.showToast({ tone: 'info', title: t('captureAddedToast') });
-    } else actions.addTxn(input);
+    } else actions.addTxn(entry);
     nav.back();
   };
 
-  const disabled = !Number.isFinite(amount) || amount <= 0 || amount >= 100_000_000 || !account || (outside && !pot.trim());
+  // The button says what is still missing instead of just going grey.
+  const missing = amount <= 0 ? t('typeAmount') : needsCategory ? t('pickCategory') : !account ? t('account') : outside && !pot.trim() ? t('txnPotName') : null;
+
+  // The panel, less its padding, the category disc and the currency button.
+  const amountSize = Math.min(54, Math.floor((Math.min(width, 680) - 230) / (Math.max(1, digits.length) * 0.7 * Math.max(1, fontScale))));
+
+  const detail = (icon: IconName, label: string, value: string, onPress: () => void, line: boolean) => (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} style={[styles.detail, line && styles.detailLine, { flexDirection: layout.row }]}>
+      <Icon name={icon} weight="duotone" size={23} color={colors.primary} />
+      <Text size={15}>{label}</Text>
+      <Text size={15} weight="semibold" numberOfLines={1} style={{ flex: 1, textAlign: layout.isRTL ? 'left' : 'right' }}>{value}</Text>
+    </Pressable>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <View style={[styles.header, { flexDirection: layout.row }]}>
-        <Pressable onPress={nav.back} style={styles.closeBtn} hitSlop={8}>
-          <MaterialCommunityIcons name="close" size={20} color={colors.ink} />
-        </Pressable>
-        <Text weight="semibold" size={16} style={{ flex: 1 }} align="center">
-          {savedTxn ? t('editTxnTitle') : capture ? t('captureReview') : kind === 'expense' ? t('addExpenseTitle') : kind === 'income' ? t('addIncomeTitle') : t('addWithdrawalTitle')}
-        </Text>
-        <Pressable
-          accessibilityRole="button" accessibilityLabel={t('save')} accessibilityState={{ disabled }}
-          onPress={disabled ? undefined : save}
-          style={[
-            styles.saveBtn,
-            disabled && { backgroundColor: colors.cardMuted, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong },
-          ]}
-        >
-          <Text weight="semibold" size={14} color={disabled ? colors.faint : colors.white}>
-            {t('save')}
+      <View style={styles.panel}>
+        <Rosette id="add" size={320} style={[{ top: -80 }, layout.isRTL ? { left: -120 } : { right: -120 }]} />
+        <View style={[styles.header, { flexDirection: layout.row }]}>
+          <IconButton icon="close" accessibilityLabel={t('close')} onPress={nav.back} color={colors.onBrand} background={colors.onBrandSoft} />
+          <Text weight="semibold" size={17} color={colors.onBrand} style={{ flex: 1 }} align={isReview ? 'center' : layout.textAlign} numberOfLines={1}>
+            {savedTxn ? t('editTxnTitle') : capture ? t('captureReview') : kind === 'expense' ? t('addExpenseTitle') : kind === 'income' ? t('addIncomeTitle') : t('addWithdrawalTitle')}
           </Text>
-        </Pressable>
+          {isReview ? <View style={{ width: 48 }} /> : (
+            <>
+              <IconButton icon="microphone-outline" size={23} accessibilityLabel={t('voiceEntry')} onPress={() => nav.go('voice')} color={colors.onBrand} background={colors.onBrandSoft} />
+              <IconButton icon="camera-outline" size={23} accessibilityLabel={t('scanReceipt')} onPress={() => nav.go('receipt')} color={colors.onBrand} background={colors.onBrandSoft} />
+            </>
+          )}
+        </View>
+
+        <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
+          {isWithdrawal ? <CategoryBadge icon="cash-minus" color={colors.onBrand} size={60} /> : (
+            <Pressable onPress={() => setChoosing(!choosing || !category)} accessibilityRole="button" accessibilityLabel={category ? t('changeCategory') : t('pickCategory')}>
+              {category ? <PopIn key={category}><CategoryBadge icon={categoryIcon(category)} color={categoryColor(category)} size={60} /></PopIn> : (
+                <View style={styles.noCategory}><Icon name="shape-outline" size={26} color={colors.onBrand} /></View>
+              )}
+            </Pressable>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text size={14} color={colors.onBrandMuted} align={layout.textAlign} numberOfLines={1}>
+              {isWithdrawal ? t('withdrawal') : category ? t(`cat.${category}` as 'cat.food') : t('pickCategory')}
+            </Text>
+            <TextInput
+              ref={input}
+              value={digits}
+              onChangeText={(next) => setDigits((before) => typedAmount(next, before))}
+              keyboardType="decimal-pad"
+              autoFocus={!isReview && Boolean(startCategory)}
+              placeholder="0"
+              placeholderTextColor={colors.onBrandMuted}
+              selectionColor={colors.coin}
+              accessibilityLabel={t('amount')}
+              style={[styles.amount, { fontSize: amountSize, textAlign: layout.textAlign }]}
+            />
+          </View>
+          <Pressable onPress={() => setSheet('currency')} accessibilityRole="button" accessibilityLabel={`${t('pickCurrency')}: ${lang === 'ar' ? CURRENCIES[currency].ar : CURRENCIES[currency].en}`} style={[styles.currency, { flexDirection: layout.row }]}>
+            <Text weight="semibold" size={16} color={colors.onBrand}>{currencyToken(currency, lang)}</Text>
+            <Icon name="chevron-down" size={20} color={colors.onBrand} />
+          </Pressable>
+        </View>
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.lg }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <Segmented
           options={(['expense', 'income', 'withdrawal'] as const).map((option) => ({ value: option, label: t(option) }))}
           value={kind}
           onChange={(option) => {
+            if (option === kind) return;
             setKind(option);
-            if (option !== kind) setCategory(option === 'income' ? 'unsortedIncome' : 'other');
+            setCategory(undefined);
+            setChoosing(true);
           }}
         />
 
-        <Card style={{ gap: spacing.sm }}>
-          <Text size={12} color={colors.muted} align={layout.textAlign}>
-            {entryCurrency ?? state.settings.currency}{account ? ` · ${account.name}` : ''}
-          </Text>
-          <Field
-            value={digits}
-            onChangeText={(next) => {
-              setParsedHint(null);
-              const clean = next.replace(/[^0-9٠-٩۰-۹.,٫]/g, '');
-              setDigits(clean);
-            }}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            autoFocus={focusAmount} accessibilityLabel={t('amount')}
-            placeholderSize={17}
-            style={{ fontSize: 28, minHeight: 60 }}
-          />
+        {isWithdrawal ? (
+          <Text size={14} color={colors.muted} align={layout.textAlign}>{t('withdrawalHint')}</Text>
+        ) : choosing ? (
+          <View style={[styles.grid, { flexDirection: layout.row }]}>
+            {shown.map((id) => (
+              <Pressable
+                key={id}
+                onPress={() => { setCategory(id); setChoosing(false); if (!digits) input.current?.focus(); }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: id === category }}
+                style={[styles.gridItem, id === category && { backgroundColor: colors.primarySoft }]}
+              >
+                <CategoryBadge icon={categoryIcon(id)} color={categoryColor(id)} size={50} />
+                <Text size={12} weight="medium" align="center" numberOfLines={2}>{t(`cat.${id}` as 'cat.food')}</Text>
+              </Pressable>
+            ))}
+            {kind === 'expense' && !showAll ? (
+              <Pressable onPress={() => setShowAll(true)} accessibilityRole="button" style={styles.gridItem}>
+                <View style={styles.more}><Icon name="dots-horizontal" weight="bold" size={26} color={colors.ink} /></View>
+                <Text size={12} weight="medium" align="center">{t('moreCategories')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : usual.length ? (
+          <View style={{ gap: spacing.sm }}>
+            <Text size={14} color={colors.muted} align={layout.textAlign}>{t('usualAmounts')}</Text>
+            <View style={{ flexDirection: layout.row, gap: spacing.sm }}>
+              {usual.map((value) => {
+                const active = value === amount;
+                return (
+                  <Pressable key={value} onPress={() => setDigits(String(value))} accessibilityRole="button" accessibilityState={{ selected: active }} style={[styles.usual, active && { backgroundColor: colors.primaryButton }]}>
+                    <Text weight="semibold" size={16} color={active ? colors.onPrimary : colors.ink}>{num(value, 2)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
+        <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
+          {detail('wallet-outline', t('account'), account?.name ?? t('addNote'), () => setSheet('account'), false)}
+          <View style={styles.detailLine}><DateField plain label={t('txnDate')} value={date} onChange={setDate} /></View>
+          {detail('pencil-outline', t('note'), note.trim() || t('addNote'), () => setSheet('note'), true)}
         </Card>
 
         {isReview ? (
           <>
-            <View style={{ flexDirection: layout.row, gap: spacing.sm, flexWrap: 'wrap' }}>
-              {(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => (
-                <Chip key={code} label={code} active={entryCurrency === code} onPress={() => setEntryCurrency(code)} />
-              ))}
-            </View>
             <Field label={t('captureMerchant')} value={merchant} onChangeText={setMerchant} />
+            <Card style={{ gap: spacing.sm }}>
+              <Text weight="semibold" size={14} align={layout.textAlign}>{t('txnPot')}</Text>
+              <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm }}>
+                <Chip label={t('txnPersonal')} active={!outside} onPress={() => setOutside(false)} />
+                <Chip label={t('txnOtherPot')} active={outside} onPress={() => setOutside(true)} />
+              </View>
+              {outside ? (
+                <>
+                  <Text size={12} color={colors.muted} align={layout.textAlign}>{t('txnPotHint')}</Text>
+                  <Field label={t('txnPotName')} value={pot} onChangeText={setPot} maxLength={50} />
+                  {pots.length ? <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm }}>
+                    {pots.map((name) => <Chip key={name} label={name} active={name === pot} onPress={() => setPot(name)} />)}
+                  </View> : null}
+                </>
+              ) : null}
+            </Card>
           </>
-        ) : (
-        <Card style={{ gap: spacing.md }}>
-          <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-            <MaterialCommunityIcons name="lightning-bolt-outline" size={18} color={colors.primary} />
-            <Text weight="semibold" size={13} style={{ flex: 1 }}>
-              {t('quickEntry')}
-            </Text>
-          </View>
-          <View style={{ flexDirection: layout.row, gap: spacing.sm }}>
-            <View style={{ flex: 1 }}>
-              <Field
-                placeholder={isWithdrawal ? t('quickEntryHintWithdrawal') : t('quickEntryHint')}
-                value={quick}
-                onChangeText={setQuick}
-                onSubmitEditing={readQuick}
-                returnKeyType="done"
-              />
-            </View>
-            <Pressable onPress={readQuick} style={styles.readBtn}>
-              <MaterialCommunityIcons name="arrow-right" size={18} color={colors.primary} />
-            </Pressable>
-          </View>
-          {parsedHint ? (
-            <Text size={12} color={colors.positive} align={layout.textAlign}>
-              {t('parsed')}: {parsedHint}
-            </Text>
-          ) : null}
-        </Card>
-        )}
-
-        {isWithdrawal ? (
-          <Card tone="muted">
-            <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.sm }}>
-              <MaterialCommunityIcons name="cash-minus" size={18} color={colors.inkSoft} />
-              <Text size={12} color={colors.muted} style={{ flex: 1 }} align={layout.textAlign}>
-                {t('withdrawalHint')}
-              </Text>
-            </View>
-          </Card>
-        ) : (
-        <View style={{ gap: spacing.sm }}>
-          <Text weight="semibold" size={13} color={colors.muted} align={layout.textAlign}>
-            {t('pickCategory')}
-          </Text>
-          <View style={styles.grid}>
-            {categories.map((cat) => {
-              const active = cat.id === category;
-              return (
-                <Pressable
-                  key={cat.id}
-                  onPress={() => setCategory(cat.id)}
-                  style={[styles.gridItem, active && { borderColor: colors.primary, backgroundColor: colors.primaryFaint }]}
-                >
-                  <View
-                    style={[
-                      styles.gridBadge,
-                      { backgroundColor: active ? colors.white : categoryTint(cat.id) },
-                    ]}
-                  >
-                    <MaterialCommunityIcons name={cat.icon as never} size={18} color={categoryColor(cat.id)} />
-                  </View>
-                  <Text size={10} align="center" numberOfLines={2} color={active ? colors.primary : colors.inkSoft}>
-                    {t(`cat.${cat.id}` as 'cat.food')}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-        )}
-
-        <View style={{ gap: spacing.sm }}>
-          <Text weight="semibold" size={13} color={colors.muted} align={layout.textAlign}>
-            {t('account')}
-          </Text>
-          <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm }}>
-            {state.accounts.map((acc) => {
-              const active = acc.id === accountId;
-              return (
-                <Pressable
-                  key={acc.id}
-                  onPress={() => setAccountId(acc.id)}
-                  style={[styles.accountChip, active && { borderColor: colors.primary, backgroundColor: colors.primaryFaint }]}
-                >
-                  <View style={[styles.dot, { backgroundColor: acc.color }]} />
-                  <Text size={12} weight={active ? 'semibold' : 'medium'} color={active ? colors.primary : colors.inkSoft}>
-                    {acc.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <DateField label={t('txnDate')} value={date} onChange={setDate} />
-
-        {isReview ? (
-          <Card style={{ gap: spacing.sm }}>
-            <Text weight="semibold" size={14} align={layout.textAlign}>{t('txnPot')}</Text>
-            <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm }}>
-              <Chip label={t('txnPersonal')} active={!outside} onPress={() => setOutside(false)} />
-              <Chip label={t('txnOtherPot')} active={outside} onPress={() => setOutside(true)} />
-            </View>
-            {outside ? (
-              <>
-                <Text size={12} color={colors.muted} align={layout.textAlign}>{t('txnPotHint')}</Text>
-                <Field label={t('txnPotName')} value={pot} onChangeText={setPot} maxLength={50} />
-                {pots.length ? <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm }}>
-                  {pots.map((name) => <Chip key={name} label={name} active={name === pot} onPress={() => setPot(name)} />)}
-                </View> : null}
-              </>
-            ) : null}
-          </Card>
         ) : null}
-        <Field label={t('note')} placeholder={t('notePlaceholder')} value={note} onChangeText={setNote} />
-        {savedTxn ? <Button label={t('delete')} variant="ghost" icon="trash-can-outline" onPress={() => setConfirmDelete(true)} /> : null}
+        {savedTxn ? <Button label={t('delete')} variant="danger" icon="trash-can-outline" onPress={() => setSheet('delete')} /> : null}
       </ScrollView>
-      {savedTxn ? <Sheet title={t('txnDeleteTitle')} visible={confirmDelete} onClose={() => setConfirmDelete(false)}
-        footer={<Button label={t('delete')} onPress={() => { actions.removeTxn(savedTxn.id); nav.back(); }} />}>
-        <Text size={13} align={layout.textAlign}>{t('txnDeleteBody')}</Text>
-      </Sheet> : null}
+
+      {/* Within the thumb's reach, and riding on top of the phone's keyboard. */}
+      <View style={[styles.footer, { marginBottom: keyboard }]}>
+        <Button label={missing ?? t('saveAmount', { amount: typed })} disabled={missing !== null} onPress={save} />
+      </View>
+
+      <Sheet visible={sheet === 'currency'} onClose={() => setSheet(null)} title={t('pickCurrency')} icon="currency-usd">
+        <View style={{ gap: spacing.sm }}>
+          {CURRENCY_CODES.map((code) => (
+            <Pressable key={code} onPress={() => { setCurrency(code); setSheet(null); }} accessibilityRole="button" accessibilityState={{ selected: code === currency }} style={[styles.option, code === currency && styles.optionOn, { flexDirection: layout.row }]}>
+              <CountryBadge code={CURRENCIES[code].country} size={26} />
+              <Text weight="medium" size={16} style={{ flex: 1 }} align={layout.textAlign}>{lang === 'ar' ? CURRENCIES[code].ar : CURRENCIES[code].en}</Text>
+              <Text size={14} color={colors.muted}>{currencyToken(code, lang)}</Text>
+              {code === currency ? <Icon name="check-circle" weight="fill" size={22} color={colors.primary} /> : null}
+            </Pressable>
+          ))}
+        </View>
+      </Sheet>
+
+      <Sheet visible={sheet === 'account'} onClose={() => setSheet(null)} title={t('account')} icon="wallet-outline">
+        <View style={{ gap: spacing.sm }}>
+          {state.accounts.map((entry) => (
+            <Pressable key={entry.id} onPress={() => { setAccountId(entry.id); setSheet(null); }} accessibilityRole="button" accessibilityState={{ selected: entry.id === accountId }} style={[styles.option, entry.id === accountId && styles.optionOn, { flexDirection: layout.row }]}>
+              <View style={[styles.dot, { backgroundColor: entry.color }]} />
+              <Text weight="medium" size={16} style={{ flex: 1 }} align={layout.textAlign}>{entry.name}</Text>
+              <Text size={14} color={colors.muted}>{currencyToken(entry.currency, lang)}</Text>
+              {entry.id === accountId ? <Icon name="check-circle" weight="fill" size={22} color={colors.primary} /> : null}
+            </Pressable>
+          ))}
+        </View>
+      </Sheet>
+
+      <Sheet visible={sheet === 'note'} onClose={() => setSheet(null)} title={t('note')} icon="pencil-outline" footer={<Button label={t('save')} onPress={() => setSheet(null)} />}>
+        <Field placeholder={t('notePlaceholder')} accessibilityLabel={t('note')} value={note} onChangeText={setNote} autoFocus returnKeyType="done" onSubmitEditing={() => setSheet(null)} />
+      </Sheet>
+
+      {savedTxn ? (
+        <Sheet
+          title={t('txnDeleteTitle')}
+          visible={sheet === 'delete'}
+          onClose={() => setSheet(null)}
+          footer={
+            <View style={{ gap: spacing.sm }}>
+              <Button label={t('delete')} variant="danger" icon="trash-can-outline" onPress={() => { actions.removeTxn(savedTxn.id); nav.back(); }} />
+              <Button label={t('cancel')} variant="ghost" onPress={() => setSheet(null)} />
+            </View>
+          }
+        >
+          <Text size={15} align={layout.textAlign}>{t('txnDeleteBody')}</Text>
+        </Sheet>
+      ) : null}
     </View>
   );
 }
 
 const styles = themedStyles(() => StyleSheet.create({
-  readBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  header: { alignItems: 'center', padding: spacing.lg, gap: spacing.sm },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  saveBtn: {
-    height: 36,
-    paddingHorizontal: spacing.lg,
-    borderRadius: 18,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  gridItem: {
-    width: '23%',
-    aspectRatio: 0.92,
-    borderRadius: radius.md,
-    backgroundColor: colors.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    padding: 4,
-  },
-  gridBadge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  accountChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  panel: { backgroundColor: colors.brand, paddingHorizontal: spacing.lg, paddingBottom: spacing.md, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
+  header: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
+  noCategory: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.onBrand, alignItems: 'center', justifyContent: 'center' },
+  amount: { width: '100%', height: 70, padding: 0, fontFamily: family('bold'), color: colors.onBrand, letterSpacing: -1, outlineWidth: 0, outlineStyle: 'solid' },
+  currency: { height: 48, borderRadius: 18, paddingHorizontal: spacing.md, gap: 2, alignItems: 'center', backgroundColor: colors.onBrandSoft },
+  grid: { flexWrap: 'wrap', rowGap: spacing.md },
+  gridItem: { width: '25%', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 2, borderRadius: radius.md },
+  more: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
+  usual: { flex: 1, height: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
+  detail: { alignItems: 'center', gap: spacing.md, minHeight: 54 },
+  detailLine: { borderTopWidth: 1, borderTopColor: colors.border },
+  footer: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, paddingTop: spacing.sm, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  option: { alignItems: 'center', gap: spacing.md, minHeight: 58, paddingHorizontal: spacing.lg, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border },
+  optionOn: { borderColor: colors.primary, backgroundColor: colors.primaryFaint },
+  dot: { width: 14, height: 14, borderRadius: 7 },
 }));

@@ -94,3 +94,18 @@ export function parseAmount(raw: string): number | null {
   const value = Number(match[0]);
   return Number.isFinite(value) ? value : null;
 }
+
+/**
+ * An amount while it is being typed: Arabic digits and separators become plain ones,
+ * and anything past 8 digits and 2 decimals is refused by keeping what was there.
+ */
+export function typedAmount(next: string, before: string): string {
+  const plain = next
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[,٫]/g, '.')
+    .replace(/[^\d.]/g, '')
+    .replace(/^\./, '0.')
+    .replace(/^0+(?=\d)/, '');
+  return plain === '' || /^\d{1,8}(\.\d{0,2})?$/.test(plain) ? plain : before;
+}

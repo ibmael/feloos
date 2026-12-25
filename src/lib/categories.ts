@@ -1,5 +1,6 @@
+import type { IconName } from '../components/Icon';
 import type { TKey } from '../i18n';
-import { getScheme } from '../theme';
+import { colors, getScheme } from '../theme';
 
 export type CategoryId =
   | 'food'
@@ -21,10 +22,9 @@ export type CategoryId =
 
 export interface Category {
   id: CategoryId;
-  /** MaterialCommunityIcons glyph */
-  icon: string;
+  icon: IconName;
+  /** The disc behind the icon. Dark enough for a white glyph in both themes. */
   color: string;
-  tint: string;
   /** Words that point at this category when parsing a sentence or a bank message. */
   en: string[];
   ar: string[];
@@ -34,77 +34,77 @@ export interface Category {
 
 export const CATEGORIES: Category[] = [
   {
-    id: 'food', icon: 'silverware-fork-knife', color: '#0E7490', tint: '#E6F3F7',
+    id: 'food', icon: 'silverware-fork-knife', color: '#F2503F',
     en: ['food', 'restaurant', 'lunch', 'dinner', 'breakfast', 'coffee', 'cafe', 'meal', 'burger', 'pizza', 'sushi', 'talabat', 'mcdonald', 'kfc', 'starbucks', 'shawarma', 'koshary'],
     ar: ['أكل', 'اكل', 'مطعم', 'مطاعم', 'غدا', 'غداء', 'عشا', 'عشاء', 'فطار', 'فطور', 'قهوة', 'كافيه', 'كافي', 'طلبات', 'شاورما', 'كشري', 'برجر', 'بيتزا'],
   },
   {
-    id: 'groceries', icon: 'cart-outline', color: '#3D8FA8', tint: '#E8F2F6',
+    id: 'groceries', icon: 'cart-outline', color: '#0E7A45',
     en: ['groceries', 'grocery', 'supermarket', 'market', 'carrefour', 'seoudi', 'hyper', 'metro market', 'spar', 'bread', 'milk', 'vegetables'],
     ar: ['بقالة', 'بقاله', 'سوبرماركت', 'سوق', 'كارفور', 'سعودي', 'هايبر', 'خضار', 'فاكهة', 'عيش', 'لبن'],
   },
   {
-    id: 'transport', icon: 'car-outline', color: '#5B7FD4', tint: '#ECF0FA',
+    id: 'transport', icon: 'car-outline', color: '#2E7DE0',
     en: ['transport', 'uber', 'careem', 'taxi', 'bus', 'metro', 'tram', 'ride', 'parking', 'train'],
     ar: ['مواصلات', 'أوبر', 'اوبر', 'كريم', 'تاكسي', 'أتوبيس', 'اتوبيس', 'مترو', 'ترام', 'مشوار', 'جراج', 'قطر'],
   },
   {
-    id: 'fuel', icon: 'gas-station-outline', color: '#D98B2B', tint: '#FBF1E4',
+    id: 'fuel', icon: 'gas-station-outline', color: '#D97400',
     en: ['fuel', 'petrol', 'gas', 'gasoline', 'diesel', 'benzene', 'total', 'shell', 'mobil', 'wataniya', 'petromin'],
     ar: ['بنزين', 'وقود', 'سولار', 'ديزل', 'توتال', 'شل', 'موبيل', 'وطنية', 'محطة'],
   },
   {
-    id: 'bills', icon: 'flash-outline', color: '#7A6BD1', tint: '#F0EEFA',
+    id: 'bills', icon: 'flash-outline', color: '#5E45CF',
     en: ['bill', 'bills', 'electricity', 'water', 'internet', 'phone', 'mobile', 'vodafone', 'orange', 'etisalat', 'we', 'stc', 'du', 'subscription', 'netflix', 'spotify', 'recharge', 'credit'],
     ar: ['فاتورة', 'فواتير', 'كهربا', 'كهرباء', 'مياه', 'نت', 'إنترنت', 'انترنت', 'تليفون', 'موبايل', 'فودافون', 'اورنج', 'اتصالات', 'وي', 'شحن', 'اشتراك', 'نتفليكس', 'سبوتيفاي'],
   },
   {
-    id: 'shopping', icon: 'shopping-outline', color: '#C2607E', tint: '#F9EDF1',
+    id: 'shopping', icon: 'shopping-outline', color: '#E84F93',
     en: ['shopping', 'clothes', 'shoes', 'amazon', 'noon', 'zara', 'h&m', 'shein', 'gift', 'electronics', 'furniture', 'ikea'],
     ar: ['تسوق', 'هدوم', 'ملابس', 'جزمة', 'أمازون', 'امازون', 'نون', 'زارا', 'شي إن', 'إلكترونيات', 'أثاث', 'اثاث', 'هدية'],
   },
   {
-    id: 'entertainment', icon: 'movie-open-outline', color: '#3F9E8C', tint: '#E9F5F2',
+    id: 'entertainment', icon: 'movie-open-outline', color: '#A544C2',
     en: ['entertainment', 'cinema', 'movie', 'game', 'games', 'playstation', 'steam', 'concert', 'tickets', 'bowling'],
     ar: ['ترفيه', 'سينما', 'فيلم', 'لعبة', 'ألعاب', 'العاب', 'بلايستيشن', 'ستيم', 'حفلة', 'تذاكر', 'بولينج'],
   },
   {
-    id: 'health', icon: 'medical-bag', color: '#C2413C', tint: '#FBEDEC',
+    id: 'health', icon: 'medical-bag', color: '#0B8C98',
     en: ['health', 'pharmacy', 'doctor', 'hospital', 'medicine', 'clinic', 'dentist', 'lab', 'gym'],
     ar: ['صحة', 'صيدلية', 'دكتور', 'مستشفى', 'دوا', 'دواء', 'عيادة', 'أسنان', 'اسنان', 'تحاليل', 'جيم'],
   },
   {
-    id: 'education', icon: 'school-outline', color: '#6B7B8C', tint: '#EFF2F5',
+    id: 'education', icon: 'school-outline', color: '#46689F',
     en: ['education', 'course', 'book', 'books', 'school', 'university', 'udemy', 'coursera', 'training', 'tuition'],
     ar: ['تعليم', 'كورس', 'كتاب', 'كتب', 'مدرسة', 'جامعة', 'يوديمي', 'كورسيرا', 'تدريب', 'مصاريف دراسة'],
   },
   {
-    id: 'rent', icon: 'home-outline', color: '#2F7E63', tint: '#E9F3EF',
+    id: 'rent', icon: 'home-outline', color: '#87683A',
     en: ['rent', 'housing', 'apartment', 'flat', 'landlord', 'maintenance', 'building'],
     ar: ['إيجار', 'ايجار', 'سكن', 'شقة', 'شقتي', 'صيانة', 'عقار'],
   },
   {
-    id: 'installments', icon: 'calendar-clock', color: '#A0672C', tint: '#F7F0E7',
+    id: 'installments', icon: 'calendar-clock', color: '#A9541B',
     en: ['installment', 'installments', 'instalment', 'loan', 'finance', 'emi', 'valU', 'souhoola', 'tabby', 'tamara'],
     ar: ['قسط', 'أقساط', 'اقساط', 'تقسيط', 'قرض', 'فيزا', 'فاليو', 'ساهولة', 'تابي', 'تمارا'],
   },
   {
-    id: 'other', icon: 'dots-horizontal-circle-outline', color: '#8A98A5', tint: '#F1F4F6',
+    id: 'other', icon: 'dots-horizontal-circle-outline', color: '#6F8484',
     en: ['other', 'misc', 'cash'],
     ar: ['أخرى', 'اخرى', 'متنوع', 'كاش'],
   },
   {
-    id: 'salary', icon: 'cash-multiple', color: '#12805C', tint: '#E4F4EE', income: true,
+    id: 'salary', icon: 'cash-multiple', color: '#0A7A4F', income: true,
     en: ['salary', 'payroll', 'income', 'wage', 'freelance', 'payment received', 'transfer in'],
     ar: ['راتب', 'مرتب', 'دخل', 'أجر', 'اجر', 'فريلانس', 'تحويل وارد'],
   },
   {
-    id: 'gift', icon: 'gift-outline', color: '#9C7A3C', tint: '#F7F1E6', income: true,
+    id: 'gift', icon: 'gift-outline', color: '#A27600', income: true,
     en: ['gift', 'bonus', 'refund', 'cashback'],
     ar: ['هدية', 'مكافأة', 'مكافاه', 'استرداد', 'كاش باك'],
   },
-  { id: 'personTransfer', icon: 'account-arrow-left-outline', color: '#0E7490', tint: '#E6F3F7', income: true, en: [], ar: [] },
-  { id: 'unsortedIncome', icon: 'tray-arrow-down', color: '#657787', tint: '#EFF2F5', income: true, en: [], ar: [] },
+  { id: 'personTransfer', icon: 'account-arrow-left-outline', color: '#2E7DE0', income: true, en: [], ar: [] },
+  { id: 'unsortedIncome', icon: 'tray-arrow-down', color: '#6F8484', income: true, en: [], ar: [] },
 ];
 
 export const CATEGORY_MAP: Record<CategoryId, Category> = CATEGORIES.reduce(
@@ -129,19 +129,16 @@ function mix(hex: string, target: string, ratio: number): string {
 }
 
 export function categoryColor(id: CategoryId): string {
-  const base = CATEGORY_MAP[id]?.color ?? '#8A98A5';
-  // Lift the icon colour a little on dark so it stays readable.
-  return getScheme() === 'dark' ? mix(base, '#FFFFFF', 0.18) : base;
+  return CATEGORY_MAP[id]?.color ?? '#6F8484';
 }
 
-export function categoryIcon(id: CategoryId): string {
+export function categoryIcon(id: CategoryId): IconName {
   return CATEGORY_MAP[id]?.icon ?? 'dots-horizontal-circle-outline';
 }
 
+/** A wash of the category colour over a card, light enough to read ink on. */
 export function categoryTint(id: CategoryId): string {
-  const base = CATEGORY_MAP[id]?.tint ?? '#F1F4F6';
-  // On dark, the pale tint becomes a deep wash of the same hue.
-  return getScheme() === 'dark' ? mix(base, '#0C1418', 0.86) : base;
+  return mix(categoryColor(id), colors.card, getScheme() === 'dark' ? 0.62 : 0.72);
 }
 
 /** Find a category mentioned in free text, in either language. */

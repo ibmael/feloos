@@ -78,6 +78,15 @@ export interface Settings {
   budgetPush?: boolean;
   dailyReminder?: string;
   appLock?: boolean;
+  /** The sound of the launch screen. On unless switched off. */
+  startSound?: boolean;
+  /** When the last full copy was saved, and until when the reminder was put off. */
+  lastBackup?: number;
+  backupSnooze?: number;
+  /** A monthly phone notice when a copy is due. */
+  backupReminder?: boolean;
+  /** The month whose recap was opened or put away on the home screen. */
+  recapSeen?: string;
   alertAt: number;
   onboarded: boolean;
   /** Data URI of the chosen profile photo, stored on the device only. */

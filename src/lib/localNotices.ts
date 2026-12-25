@@ -2,7 +2,8 @@ import {AppState as RNState, Platform} from 'react-native';
 import * as N from 'expo-notifications';
 import type {AppState} from '../types';
 import type {T} from '../i18n';
-import {fromISO} from './dates';
+import {backupNoticeAt} from './backupReminder';
+import {fromISO,isoDate} from './dates';
 import {occurrence} from './recurring';
 // New channel ids on purpose: Android keeps a channel's sound once it exists, so the
 // only way to move an installed phone onto the app's own chime is a fresh channel.
@@ -49,6 +50,8 @@ async function schedule(state:AppState,t:T){
    }
   }
   if(state.settings.dailyReminder){const [hour,minute]=state.settings.dailyReminder.split(':').map(Number);if(Number.isInteger(hour)&&hour>=0&&hour<24&&Number.isInteger(minute)&&minute>=0&&minute<60)desired.set(`${prefix}daily:${hour}:${minute}:${lang}`,{title:t('dailyLogTitle'),body:t('dailyLogBody'),trigger:{type:N.SchedulableTriggerInputTypes.DAILY,hour,minute,channelId:channel}});}
+  const backup=backupNoticeAt(state);
+  if(backup)desired.set(`${prefix}backup:${isoDate(backup)}:${lang}`,{title:t('backupDueTitle'),body:t('backupNoticeBody'),trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:backup,channelId:channel}});
  }
  const active=await N.getAllScheduledNotificationsAsync();
  for(const row of active)if(row.identifier.startsWith(prefix)&&!desired.has(row.identifier))await N.cancelScheduledNotificationAsync(row.identifier);

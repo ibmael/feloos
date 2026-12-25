@@ -1,23 +1,18 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, darkPalette, getScheme, lightPalette, type Scheme } from '../theme';
-import { useStore } from '../store';
-import { motionAllowed } from './motion';
+import { Animated, Easing, StyleSheet, type GestureResponderEvent } from 'react-native';
+import { Icon } from './Icon';
+import { colors, getScheme, type Scheme } from '../theme';
+import { StoreContext, useStore, type StoreValue } from '../store';
+import { isRecolouring } from './motion';
 import { IconButton } from './ui';
 
-const COVER_MS = 380;
-const CLEAR_MS = 280;
-const DOT = 100;
-
-/** When the palette last changed, so only the button that caused it turns its icon. */
-let switchedAt = 0;
+const FADE_MS = 340;
 
 /** Sun or moon: shows the look you would switch to. */
 export function ThemeToggle({ onPress }: { onPress: (next: Scheme, event: GestureResponderEvent) => void }) {
   const { t } = useStore();
   const next: Scheme = getScheme() === 'dark' ? 'light' : 'dark';
-  const turning = motionAllowed() && Date.now() - switchedAt < 600;
+  const turning = isRecolouring();
   const turn = useRef(new Animated.Value(turning ? 0 : 1)).current;
 
   // The screen is rebuilt when the palette changes, so the new icon turns in on mount.
@@ -44,58 +39,48 @@ export function ThemeToggle({ onPress }: { onPress: (next: Scheme, event: Gestur
           ],
         }}
       >
-        <MaterialCommunityIcons name={next === 'dark' ? 'weather-night' : 'white-balance-sunny'} size={20} color={colors.ink} />
+        <Icon name={next === 'dark' ? 'weather-night' : 'white-balance-sunny'} size={20} color={colors.ink} />
       </Animated.View>
     </IconButton>
   );
 }
 
 /**
- * The new background spreads from the tapped point until it covers the screen, the
- * palette changes underneath it, and it fades to show the same screen in the new look.
+ * The whole app in one palette. When the palette changes, the new layer fades in over the
+ * old one, which holds still underneath: same screen, same scroll position, only the
+ * colours move. Nothing covers the content on the way.
+ *
+ * `held` keeps the old layer from rendering again. Colours are looked up while rendering,
+ * so a layer that does not render keeps the ones it has, and it has its own store provider
+ * so the change of theme does not reach it either.
  */
-export function ThemeSweep({ x, y, to, onCovered, onDone }: { x: number; y: number; to: Scheme; onCovered: () => void; onDone: () => void }) {
-  const { width, height } = useWindowDimensions();
-  const spread = useRef(new Animated.Value(0)).current;
-  const fade = useRef(new Animated.Value(1)).current;
-  const steps = useRef({ onCovered, onDone });
-  steps.current = { onCovered, onDone };
-  // Far enough to reach the furthest corner from wherever the tap was.
-  const reach = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * 2 + 40;
+export const ThemeLayer = React.memo(
+  function ThemeLayer({ store, entering, onEntered, children }: { store: StoreValue; entering: boolean; held: boolean; onEntered: () => void; children: React.ReactNode }) {
+    const shown = useRef(new Animated.Value(entering ? 0 : 1)).current;
+    const entered = useRef(onEntered);
+    entered.current = onEntered;
+    const arriving = useRef(entering).current;
 
-  useEffect(() => {
-    Animated.timing(spread, { toValue: 1, duration: COVER_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
-    // Timers drive the steps, so a dropped animation can neither lose the change nor
-    // leave the cover on screen.
-    const cover = setTimeout(() => {
-      switchedAt = Date.now();
-      steps.current.onCovered();
-      Animated.timing(fade, { toValue: 0, delay: 40, duration: CLEAR_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    }, COVER_MS + 20);
-    const done = setTimeout(() => steps.current.onDone(), COVER_MS + CLEAR_MS + 100);
-    return () => {
-      clearTimeout(cover);
-      clearTimeout(done);
-    };
-  }, [spread, fade]);
+    useEffect(() => {
+      if (!arriving) return;
+      const animation = Animated.timing(shown, { toValue: 1, duration: FADE_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+      animation.start();
+      // A timer, not the animation callback, so a dropped animation cannot leave the old look on top.
+      const done = setTimeout(() => {
+        shown.setValue(1);
+        entered.current();
+      }, FADE_MS + 60);
+      return () => {
+        clearTimeout(done);
+        animation.stop();
+      };
+    }, [arriving, shown]);
 
-  return (
-    <View style={[StyleSheet.absoluteFill, styles.layer]}>
-      <Animated.View
-        style={{
-          position: 'absolute',
-          left: x - DOT / 2,
-          top: y - DOT / 2,
-          width: DOT,
-          height: DOT,
-          borderRadius: DOT / 2,
-          backgroundColor: (to === 'dark' ? darkPalette : lightPalette).canvas,
-          opacity: fade,
-          transform: [{ scale: spread.interpolate({ inputRange: [0, 1], outputRange: [0.01, reach / DOT] }) }],
-        }}
-      />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({ layer: { zIndex: 25, elevation: 25, overflow: 'hidden' } });
+    return (
+      <StoreContext.Provider value={store}>
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: shown }]}>{children}</Animated.View>
+      </StoreContext.Provider>
+    );
+  },
+  (_, next) => next.held,
+);

@@ -33,6 +33,7 @@ import { detectCategory, type CategoryId } from './lib/categories';
 import { convert, currencyForCountry, formatMoney, formatNumber, type CountryCode, type CurrencyCode } from './lib/money';
 import { mergeSupplyTransfer } from './lib/supplyTransfer';
 import { supplyStats } from './lib/supplies';
+import { backupNoticeAt } from './lib/backupReminder';
 import { matchNewDraft } from './lib/captureDedup';
 import { occurrence, validDay } from './lib/recurring';
 import { isoDate, monthKey } from './lib/dates';
@@ -45,6 +46,8 @@ export interface Toast {
   tone: 'info' | 'warn' | 'danger';
   title: string;
   body?: string;
+  /** Puts back what the message is about. */
+  undo?: () => void;
 }
 
 export interface NewTxnInput {
@@ -61,7 +64,7 @@ export interface NewTxnInput {
   pot?: string;
 }
 
-interface StoreValue {
+export interface StoreValue {
   state: AppState;
   ready: boolean;
   lang: Lang;
@@ -111,7 +114,7 @@ interface StoreValue {
   };
 }
 
-const StoreContext = createContext<StoreValue | null>(null);
+export const StoreContext = createContext<StoreValue | null>(null);
 
 function phoneLanguage(): Lang {
   try {
@@ -186,8 +189,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const lang = state.settings.lang;
   const t = useMemo(() => makeT(lang), [lang]);
-  useEffect(()=>{if(ready)syncNotices(state,t);},[ready,state.recurring,state.settings.dailyReminder,t]);
-  useEffect(()=>{if(!ready||Platform.OS==='web')return;const listener=NativeState.addEventListener('change',s=>{if(s==='active')syncNotices(state,t);});return ()=>listener.remove();},[ready,state.recurring,state.settings.dailyReminder,t]);
+  const backupNotice=backupNoticeAt(state)?.getTime();
+  useEffect(()=>{if(ready)syncNotices(state,t);},[ready,state.recurring,state.settings.dailyReminder,backupNotice,t]);
+  useEffect(()=>{if(!ready||Platform.OS==='web')return;const listener=NativeState.addEventListener('change',s=>{if(s==='active')syncNotices(state,t);});return ()=>listener.remove();},[ready,state.recurring,state.settings.dailyReminder,backupNotice,t]);
   const budgetPending=useRef(new Set<string>());
   useEffect(()=>{
     if(!ready||!state.settings.budgetAlerts||!state.settings.budgetPush||Platform.OS==='web')return;
@@ -218,9 +222,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
   const num = useCallback((value: number, decimals = 2) => formatNumber(value, decimals), []);
 
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = useCallback((next: Toast) => {
     setToast(next);
-    setTimeout(() => setToast(null), 4200);
+    // One timer, so an older message cannot take a newer one off the screen.
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), next.undo ? 6500 : 4200);
   }, []);
 
   const dismissToast = useCallback(() => setToast(null), []);
@@ -321,6 +328,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         household: input.household,
       };
 
+      const undo = () => setState((prev) => ({ ...prev, txns: prev.txns.filter((txn) => txn.id !== created.id) }));
+      showToast({ tone: 'info', title: t('savedAmount', { amount: formatMoney(created.amount, created.currency, lang) }), undo });
+
       setState((prev) => {
         const next: AppState = { ...prev, txns: [created, ...prev.txns] };
         if (prev.settings.budgetAlerts && created.kind === 'expense') {
@@ -348,6 +358,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                     tone: level === 'over' ? 'danger' : 'warn',
                     title: t(level === 'over' ? 'overBudgetTitle' : 'budgetAlertTitle'),
                     body,
+                    undo,
                   }),
                 350
               );
@@ -360,7 +371,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       return created;
     },
-    [showToast, state.accounts, state.settings.currency, t]
+    [showToast, state.accounts, state.settings.currency, lang, t]
   );
 
   const removeTxn = useCallback((id: string) => {
@@ -420,11 +431,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const removeGoal = useCallback((id: string) => {
+    const gone = state.goals.find((g) => g.id === id);
+    if (!gone) return;
     setState((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }));
-  }, []);
+    showToast({ tone: 'info', title: t('removed', { name: `\u2068${gone.name}\u2069` }), undo: () => setState((prev) => ({ ...prev, goals: [gone, ...prev.goals] })) });
+  }, [state.goals, showToast, t]);
 
   const addAccount = useCallback<StoreValue['actions']['addAccount']>((input) => {
-    const palette = ['#0E7490', '#5B7FD4', '#C2607E', '#12805C', '#D98B2B'];
+    const palette = ['#0E7A45', '#2E7DE0', '#E84F93', '#5E45CF', '#D97400'];
     setState((prev) => ({
       ...prev,
       accounts: [
@@ -465,6 +479,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const removeMember = useCallback((id: string) => {
+    const before = state.household.members;
+    const gone = before.find((m) => m.id === id);
+    if (!gone) return;
+    showToast({ tone: 'info', title: t('removed', { name: `\u2068${gone.name}\u2069` }), undo: () => setState((prev) => ({ ...prev, household: { ...prev.household, members: before } })) });
     setState((prev) => {
       const members = prev.household.members.filter((m) => m.id !== id);
       const even = members.length ? 1 / members.length : 0;
@@ -473,7 +491,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         household: { ...prev.household, members: members.map((m) => ({ ...m, share: Number(even.toFixed(2)) })) },
       };
     });
-  }, []);
+  }, [state.household.members, showToast, t]);
 
   const addSupply = useCallback<StoreValue['actions']['addSupply']>((input) => {
     const name = input.name.trim(), unit = input.unit.trim();
@@ -635,7 +653,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const restoreBackup = useCallback((backup:AppState)=>{
     clearPayments();
     // Device credentials and notification consent belong to this installation, not the file.
-    setState(prev=>({...backup,settings:{...backup.settings,onboarded:prev.settings.onboarded,appLock:prev.settings.appLock,budgetPush:prev.settings.budgetPush,dailyReminder:undefined},recurring:backup.recurring.map(r=>({...r,reminder:false}))}));
+    setState(prev=>({...backup,settings:{...backup.settings,onboarded:prev.settings.onboarded,appLock:prev.settings.appLock,budgetPush:prev.settings.budgetPush,dailyReminder:undefined,backupReminder:prev.settings.backupReminder,backupSnooze:undefined},recurring:backup.recurring.map(r=>({...r,reminder:false}))}));
   },[]);
 
   const eraseAll = useCallback(() => {
@@ -646,7 +664,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         country: prev.settings.country,
         currency: prev.settings.currency,
       }),
-      settings: { ...prev.settings, onboarded: true },
+      settings: { ...prev.settings, onboarded: true, lastBackup: undefined, backupSnooze: undefined, recapSeen: undefined },
       budgets: [],
       goals: [],
     }));
