@@ -31,13 +31,12 @@ export function currencyForCountry(country: CountryCode): CurrencyCode {
 
 /** Group thousands with a comma, keep up to `decimals` fraction digits. */
 export function formatNumber(value: number, decimals = 2): string {
-  const negative = value < 0;
   const abs = Math.abs(value);
   const rounded = Number(abs.toFixed(decimals));
   const [whole, fraction] = rounded.toFixed(decimals).split('.');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const body = fraction && Number(fraction) > 0 ? `${grouped}.${fraction}` : grouped;
-  return negative ? `-${body}` : body;
+  return value < 0 && rounded > 0 ? `-${body}` : body;
 }
 
 export interface MoneyOptions {
@@ -67,8 +66,10 @@ export function formatMoney(
   const sign = signed && value > 0 ? '+' : '';
   const number = `${sign}${formatNumber(value, digits)}`;
   if (bare) return number;
+  // Kept left to right, or an Arabic line moves the sign to the far end of the digits.
+  const placed = lang === 'ar' && /^[+-]/.test(number) ? `\u2066${number}\u2069` : number;
   const meta = CURRENCIES[currency];
-  return lang === 'ar' ? `${number} ${isolate(meta.symbol)}` : `${meta.code} ${number}`;
+  return lang === 'ar' ? `${placed} ${isolate(meta.symbol)}` : `${meta.code} ${number}`;
 }
 
 /** Convert between any two supported currencies through EUR. */
@@ -82,16 +83,23 @@ export function rateLine(from: CurrencyCode, to: CurrencyCode): number {
   return convert(1, from, to);
 }
 
-/** Parse "1,250.50" or Arabic-Indic digits into a number. */
+/** Parse "1,250.50", "1.250,50", "12,5" or Arabic-Indic digits into a number. */
 export function parseAmount(raw: string): number | null {
   const normalized = raw
     .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
     .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-    .replace(/[,\u066C\u060C\s]/g, '')
-    .replace(/[٫]/g, '.');
-  const match = normalized.match(/-?\d+(\.\d+)?/);
+    .replace(/[\u066C\u060C]/g, ',')
+    .replace(/[٫]/g, '.')
+    .replace(/(\d)\s(?=\d{3}(?!\d))/g, '$1');
+  const match = normalized.match(/-?\d[\d.,]*/);
   if (!match) return null;
-  const value = Number(match[0]);
+  const digits = match[0].replace(/[.,]+$/, '');
+  // The last separator holds the decimals, unless what follows it is a group of thousands.
+  const cut = Math.max(digits.lastIndexOf(','), digits.lastIndexOf('.'));
+  const mark = digits[cut];
+  const thousands = mark === ',' ? /^-?\d{1,3}(,\d{3})+$/.test(digits) : digits.indexOf('.') !== cut && !digits.includes(',');
+  const plain = cut < 0 || thousands ? digits.replace(/[.,]/g, '') : `${digits.slice(0, cut).replace(/[.,]/g, '')}.${digits.slice(cut + 1)}`;
+  const value = Number(plain);
   return Number.isFinite(value) ? value : null;
 }
 

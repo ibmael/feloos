@@ -1,15 +1,16 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Icon } from '../components/Icon';
 import { colors, family, spacing, themedStyles } from '../theme';
-import { Avatar, Card, CategoryBadge, EmptyState, Progress, Screen, Text, useLayout, type IconName } from '../components/ui';
+import { Avatar, Card, CategoryBadge, EmptyState, Screen, Text, useLayout } from '../components/ui';
 import { ChangeFloat, CountUp, FadeIn, Glow, PopIn, PressScale } from '../components/motion';
 import { Rosette } from '../components/Rosette';
+import { MonthCard } from '../components/MonthCard';
 import { TxnRow } from '../components/TxnRow';
 import { ThemeToggle } from '../components/ThemeSwitch';
 import { useStore } from '../store';
-import { daysAgo, daysBetween, lastMonths, monthKey, monthLabel, monthName, monthRange } from '../lib/dates';
-import { budgetUsage, dailyAllowance, frequentCategories, incomeTotal, monthBudgetTotal, monthProjection, netWorth, spendTotal } from '../lib/selectors';
+import { daysAgo, daysBetween, lastMonths, monthKey, monthName, monthRange } from '../lib/dates';
+import { budgetUsage, dailyAllowance, frequentCategories, netWorth, spendTotal } from '../lib/selectors';
 import { currencyToken } from '../lib/money';
 import { categoryIcon, categoryColor } from '../lib/categories';
 import { backupDue, SNOOZE } from '../lib/backupReminder';
@@ -21,18 +22,10 @@ export function Home({ nav }: { nav: Nav }) {
   const { state, t, lang, money, num, actions } = useStore();
   const layout = useLayout();
   const scrollY = useRef(new Animated.Value(0)).current;
-  const [month, setMonth] = useState(monthKey(new Date()));
-
-  const months = useMemo(() => lastMonths(7), []);
-  const range = useMemo(() => monthRange(month), [month]);
-  const spent = spendTotal(state, range);
-  const income = incomeTotal(state, range);
-  const budgetTotal = monthBudgetTotal(state);
-  const usage = budgetUsage(state, month);
+  const usage = budgetUsage(state, monthKey(new Date()));
   const allowance = dailyAllowance(state);
   const overAlerts = usage.filter((u) => u.ratio >= (u.budget.alertAt ?? 80) / 100);
   const moneyOnHand = netWorth(state);
-  const projection = monthProjection(state);
 
   const backup = useBackup();
   // The month that just ended, offered during the first week of the new one.
@@ -50,16 +43,6 @@ export function Home({ nav }: { nav: Nav }) {
 
   // The currency always sits left of its number, so only the side they rest on changes.
   const amountSide = { flexDirection: 'row', justifyContent: layout.isRTL ? 'flex-end' : 'flex-start' } as const;
-
-  // `months` runs from the newest back, so a step forward in time is a step down the list.
-  const monthStep = (step: 1 | -1, label: string, icon: IconName) => {
-    const target = months[months.indexOf(month) - step];
-    return (
-      <Pressable onPress={() => target && setMonth(target)} disabled={!target} hitSlop={12} accessibilityRole="button" accessibilityLabel={label}>
-        <Icon name={icon} size={24} color={target ? colors.primary : colors.borderStrong} />
-      </Pressable>
-    );
-  };
 
   return (
     <Screen padded={false} bleed scrollY={scrollY}>
@@ -126,7 +109,7 @@ export function Home({ nav }: { nav: Nav }) {
       <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl, gap: spacing.md }}>
         <Text weight="bold" size={18} align={layout.textAlign}>{t('quickAdd')}</Text>
         <View style={{ flexDirection: layout.row }}>
-          {frequentCategories(state, 4).map((id, index) => (
+          {frequentCategories(state, width < 350 ? 3 : 4).map((id, index) => (
             <PressScale key={id} onPress={() => nav.go('add', id)} style={styles.quick}>
               <PopIn delay={80 + index * 60}><CategoryBadge icon={categoryIcon(id)} color={categoryColor(id)} size={56} /></PopIn>
               <Text size={12} weight="medium" align="center" numberOfLines={2}>{t(`cat.${id}` as 'cat.food')}</Text>
@@ -190,6 +173,13 @@ export function Home({ nav }: { nav: Nav }) {
         </View>
       ) : null}
 
+      {/* Before the first entry there is no month to draw. */}
+      {state.txns.length ? (
+        <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
+          <MonthCard nav={nav} />
+        </View>
+      ) : null}
+
       <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
         <View style={[styles.sectionRow, { flexDirection: layout.row }]}>
           <Text weight="bold" size={20}>
@@ -216,60 +206,6 @@ export function Home({ nav }: { nav: Nav }) {
               </FadeIn>
             ))
           )}
-        </Card>
-      </View>
-
-      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.lg }}>
-        <Card style={{ padding: spacing.xl, gap: spacing.md }}>
-          <View style={{ flexDirection: layout.row, alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text size={14} weight="medium" color={colors.muted} align={layout.textAlign} style={{ flex: 1 }}>
-              {t('expensesIn', { month: monthLabel(month, lang) })}
-            </Text>
-            <View style={{ flexDirection: layout.row, gap: spacing.lg }}>
-              {monthStep(-1, t('calendarPrev'), layout.isRTL ? 'chevron-right' : 'chevron-left')}
-              {monthStep(1, t('calendarNext'), layout.isRTL ? 'chevron-left' : 'chevron-right')}
-            </View>
-          </View>
-          <CountUp
-            value={spent}
-            format={(value) => money(value, undefined, { decimals: 0 })}
-            textStyle={{ fontFamily: family('bold'), fontSize: 34, lineHeight: 48, color: colors.ink, textAlign: layout.textAlign }}
-          />
-          {budgetTotal > 0 ? (
-            <Progress height={14} value={spent / budgetTotal} color={spent > budgetTotal ? colors.danger : colors.primary} />
-          ) : null}
-          <View style={{ flexDirection: layout.row, justifyContent: 'space-between', gap: spacing.sm }}>
-            {budgetTotal > 0 ? (
-              <Text size={13} color={spent > budgetTotal ? colors.danger : colors.muted}>
-                {spent > budgetTotal
-                  ? t('overBy', { amount: money(spent - budgetTotal, undefined, { decimals: 0 }) })
-                  : `${t('remaining')} ${money(budgetTotal - spent, undefined, { decimals: 0 })}`}
-              </Text>
-            ) : (
-              <Pressable onPress={() => nav.go('budgets')} accessibilityRole="button" hitSlop={10}>
-                <Text size={13} weight="semibold" color={colors.primary}>{t('addBudget')}</Text>
-              </Pressable>
-            )}
-            <Text size={13} color={colors.positive}>{t('income')} {money(income, undefined, { decimals: 0 })}</Text>
-          </View>
-          <View style={{ height: 1, backgroundColor: colors.border }} />
-          {/* What the month ends with, clearly not the balance: it subtracts the bills
-              still to come out. The bills themselves are listed one tap away. */}
-          <Pressable onPress={() => nav.go('recurring')} accessibilityRole="button" style={{ gap: 2 }}>
-            <View style={{ flexDirection: layout.row, alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
-              <Text size={13} color={colors.muted} align={layout.textAlign} style={{ flex: 1 }}>
-                {t('projectedLeft')}
-              </Text>
-              <Text weight="semibold" size={15} color={projection.projected < 0 ? colors.danger : colors.ink}>
-                {money(projection.projected, undefined, { decimals: 0 })}
-              </Text>
-            </View>
-            {projection.uncounted.length ? (
-              <Text size={12} color={colors.danger} align={layout.textAlign}>
-                {t('projectedUncounted', { list: projection.uncounted.map((rule) => rule.title).join(layout.isRTL ? '، ' : ', ') })}
-              </Text>
-            ) : null}
-          </Pressable>
         </Card>
       </View>
     </Screen>

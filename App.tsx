@@ -14,7 +14,7 @@ import { Alexandria_800ExtraBold } from '@expo-google-fonts/alexandria/800ExtraB
 import { colors, setScheme, themedStyles, type Scheme } from './src/theme';
 import { StoreProvider, useStore } from './src/store';
 import { TabBar, type TabId } from './src/components/TabBar';
-import { ToastHost } from './src/components/ui';
+import { Button, Text, ToastHost } from './src/components/ui';
 import { LockScreen } from './src/components/LockScreen';
 import { lockSupported, verifyDevice } from './src/lib/appLock';
 import { externalIntentActive } from './src/lib/externalIntent';
@@ -40,6 +40,7 @@ import { Ask } from './src/screens/Ask';
 import { Capture } from './src/screens/Capture';
 import { Receipt } from './src/screens/Receipt';
 import type { Nav, Route } from './src/nav';
+import { resetKept } from './src/lib/kept';
 import type { CategoryId } from './src/lib/categories';
 
 const TAB_ROUTES: TabId[] = ['home', 'reports', 'budgets', 'settings'];
@@ -83,6 +84,9 @@ function Root() {
   const travel = useRef<Travel>('tab');
   const go = useCallback((route: Route, id?: string) => {
     travel.current = 'forward';
+    // Opened from a menu a page starts clean; only the way back finds it as it was left.
+    if (route === 'transactions') { if (id !== 'filtered') resetKept('ledger'); resetKept('ledger-limit'); resetKept('ledger-y'); }
+    if (route === 'calendar') { resetKept('calendar'); resetKept('calendar-day'); resetKept('calendar-y'); }
     if (route === 'capture-review' || route === 'edit-txn') setCaptureId(id);
     if (route === 'recap') setRecapMonth(id);
     if (route === 'add') { setWidgetLaunch(0); setAddCategory(id as CategoryId | undefined); }
@@ -205,6 +209,7 @@ function Root() {
     return () => subscription.remove();
   }, [lockEnabled]);
 
+  if (store.unreadable) return <Unreadable retry={store.reload} />;
   if (phase === 'boot' || !ready) return <SplashBase />;
   if (!state.settings.onboarded) {
     return (
@@ -230,7 +235,7 @@ function Root() {
   };
   const nav: Nav = { go, back, route, setTheme };
   // These open with the mango panel, which runs up behind the status bar.
-  const mangoTop = !['reports', 'budgets', 'settings', 'voice', 'receipt'].includes(route);
+  const mangoTop = !['reports', 'budgets', 'settings', 'receipt'].includes(route);
   const isTab = TAB_ROUTES.includes(route as TabId);
 
   const screen = () => {
@@ -303,6 +308,8 @@ function Root() {
                 active={route as TabId}
                 onSelect={(tab) => {
                   travel.current = 'tab';
+                  resetKept('reports');
+                  resetKept('reports-y');
                   setStack([tab]);
                 }}
                 onAdd={() => go('add')}
@@ -320,6 +327,18 @@ function Root() {
         </View>
       ) : null}
       {shutter ? <Splash leaving onGone={() => setShutter(false)} /> : null}
+    </View>
+  );
+}
+
+/** Better a plain sentence than an empty app that looks as if everything was deleted. */
+function Unreadable({ retry }: { retry: () => void }) {
+  const { t } = useStore();
+  return (
+    <View style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 }]}>
+      <Text weight="bold" size={22} align="center">{t('unreadableTitle')}</Text>
+      <Text size={15} align="center" color={colors.muted}>{t('unreadableBody')}</Text>
+      <Button label={t('tryAgain')} onPress={retry} />
     </View>
   );
 }

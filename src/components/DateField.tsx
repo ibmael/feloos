@@ -49,7 +49,8 @@ export function DateField({
     const [year, month] = cursor.split('-').map(Number);
     const first = new Date(year, month - 1, 1);
     const count = new Date(year, month, 0).getDate();
-    const lead = first.getDay();
+    // From Saturday, the same as the calendar page.
+    const lead = (first.getDay() + 1) % 7;
     return { count, lead };
   }, [cursor]);
 
@@ -72,8 +73,8 @@ export function DateField({
 
   const weekday = (index: number) =>
     lang === 'ar'
-      ? ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'][index]
-      : ['S', 'M', 'T', 'W', 'T', 'F', 'S'][index];
+      ? ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'][index]
+      : ['S', 'S', 'M', 'T', 'W', 'T', 'F'][index];
 
   return (
     <>

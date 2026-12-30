@@ -12,13 +12,12 @@ import {occurrence,validDay,type Frequency} from '../lib/recurring';
 import {readReceiptAmount,normalizeDigits} from '../lib/receipt';
 import {INCOME_CATEGORIES,SPEND_CATEGORIES,categoryColor,categoryIcon} from '../lib/categories';
 import {allowNotices} from '../lib/localNotices';
-import { convert } from '../lib/money';
 import { billsByRule, monthProjection } from '../lib/selectors';
 import { DateField } from '../components/DateField';
 export function Recurring({nav}:{nav:Nav}){
  const {state,t,lang,money,actions}=useStore(); const layout=useLayout(); const today=isoDate(new Date());
  const [editing,setEditing]=useState<RecurringRule|null>(null),[price,setPrice]=useState(''),[remError,setRemError]=useState(false),[confirm,setConfirm]=useState<{rule:RecurringRule;action:'skip'|'remove'}>();
- const start=(r?:RecurringRule)=>{setPrice(r?String(convert(r.amount,r.currency,state.settings.currency)):'');setRemError(false);setEditing(r?{...r,currency:state.settings.currency}:{id:'',title:'',amount:0,kind:'expense',category:'bills',currency:state.settings.currency,accountId:state.accounts[0]?.id??'',anchor:today,frequency:'monthly',nextIndex:0,reminder:false});};
+ const start=(r?:RecurringRule)=>{setPrice(r?String(Number(r.amount.toFixed(2))):'');setRemError(false);setEditing(r?{...r}:{id:'',title:'',amount:0,kind:'expense',category:'bills',currency:state.accounts[0]?.currency??state.settings.currency,accountId:state.accounts[0]?.id??'',anchor:today,frequency:'monthly',nextIndex:0,reminder:false});};
  const projection=monthProjection(state);const sep=layout.isRTL?'، ':', ';
  // What is due comes first, then whatever is next.
  const rules=state.recurring.map(rule=>({rule,due:occurrence(rule.anchor,rule.frequency,rule.nextIndex)})).sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:0);
@@ -50,7 +49,7 @@ export function Recurring({nav}:{nav:Nav}){
   <AddTile label={t('ruleAdd')} onPress={()=>start()}/>
  </View>
  {editing?<Sheet visible title={editing.id?t('edit'):t('ruleAdd')} icon="calendar-clock" onClose={()=>setEditing(null)} footer={<Button label={!editing.title.trim()?t('typeName'):!amount?t('typeAmount'):t('save')} disabled={!valid} onPress={()=>{if(!valid||!amount)return;actions.saveRule({...editing,amount,title:editing.title.trim()},editing.id||undefined);setEditing(null);}}/>}>
- <View style={{gap:spacing.sm}}><Field label={t('ruleName')} value={editing.title} maxLength={80} onChangeText={v=>patch({title:v})}/><Field label={t('amount')} keyboardType="decimal-pad" value={price} onChangeText={setPrice}/><DateField label={t('ruleStart')} value={editing.anchor} onChange={v=>patch({anchor:v})}/>
+ <View style={{gap:spacing.sm}}><Field label={t('ruleName')} value={editing.title} maxLength={80} onChangeText={v=>patch({title:v})}/><Field label={`${t('amount')} · ${editing.currency}`} keyboardType="decimal-pad" value={price} onChangeText={setPrice}/><DateField label={t('ruleStart')} value={editing.anchor} onChange={v=>patch({anchor:v})}/>
  {row((['weekly','monthly','yearly'] as Frequency[]).map(f=><Chip key={f} label={t(`rule_${f}`)} active={editing.frequency===f} onPress={()=>patch({frequency:f})}/>))}
  {row((['expense','income'] as const).map(k=><Chip key={k} label={t(k)} active={editing.kind===k} onPress={()=>patch({kind:k,category:k==='income'?'unsortedIncome':'bills'})}/>))}
  <Text weight="semibold" align={layout.textAlign}>{t('category')}</Text>{row((editing.kind==='income'?INCOME_CATEGORIES:SPEND_CATEGORIES).map(c=><Chip key={c.id} label={t(`cat.${c.id}`)} active={editing.category===c.id} onPress={()=>patch({category:c.id})}/>))}

@@ -149,7 +149,9 @@ export function detectCategory(text: string): CategoryId | null {
     for (const word of [...cat.en, ...cat.ar]) {
       const needle = word.toLowerCase();
       if (needle.length < 2) continue;
-      if (lower.includes(needle)) {
+      // A short Latin word counts only on its own: "we" is a network, not part of "sweets".
+      const hit = /^[a-z]/.test(needle) ? new RegExp(`\\b${needle}${needle.length < 5 ? 's?\\b' : ''}`).test(lower) : lower.includes(needle);
+      if (hit) {
         const score = needle.length;
         if (!best || score > best.score) best = { id: cat.id, score };
       }

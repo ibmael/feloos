@@ -28,7 +28,7 @@ const BANKS: { pattern: RegExp; name: string }[] = [
   { pattern: /Riyad Bank|الرياض/i, name: 'Riyad Bank' },
   { pattern: /Emirates NBD/i, name: 'Emirates NBD' },
   { pattern: /ADCB/i, name: 'ADCB' },
-  { pattern: /FAB|First Abu Dhabi/i, name: 'FAB' },
+  { pattern: /\bFAB\b|First Abu Dhabi/i, name: 'FAB' },
   { pattern: /N26/i, name: 'N26' },
   { pattern: /Sparkasse/i, name: 'Sparkasse' },
   { pattern: /Deutsche Bank/i, name: 'Deutsche Bank' },
@@ -36,16 +36,16 @@ const BANKS: { pattern: RegExp; name: string }[] = [
   { pattern: /STC Pay/i, name: 'STC Pay' },
 ];
 
-const INCOME_PATTERNS = /credit(ed)?|deposit(ed)?|received|salary|refund|transfer in|أضيف|ايداع|إيداع|راتب|استرداد|وارد/i;
-const EXPENSE_PATTERNS = /debit(ed)?|purchase|paid|payment|withdraw|خصم|سحب|شراء|دفع/i;
+const INCOME_PATTERNS = /credit(?:ed)?(?!\s*card)|deposit(ed)?|received|salary|refund|transfer in|أضيف|ايداع|إيداع|راتب|استرداد|وارد/i;
+const EXPENSE_PATTERNS = /debit(ed)?|purchase|paid|payment|charged|spent|withdraw|خصم|سحب|شراء|دفع|استخدام/i;
 /** Cash out of a bank account or wallet: money that moved, not money spent. */
 const WITHDRAW_PATTERNS =
-  /atm|cash\s*withdrawal|withdrawal|withdrew|cash\s*out|سحب\s*نقد[يى]|صراف|ماكين[ةه]|سحب/i;
+  /\batm\b|cash\s*withdrawal|withdrawal|withdrew|cash\s*out|سحب\s*نقد[يى]|صراف|ماكين[ةه]|سحب/i;
 
 /** Pull the merchant out of the usual phrasings banks use. */
 function extractMerchant(text: string): string | undefined {
   const patterns = [
-    /\bat\s+([A-Z0-9][\w&.'’\- ]{1,28}?)(?:\s+on\b|\s+at\b|[,.]|$)/i,
+    /\bat\s+([A-Z0-9][\w&.'’\- ]{1,28}?)(?:\s+on\b|\s+at\b|\s+for\b|[,.]|$)/i,
     /\bmerchant[:\s]+([\w&.'’\- ]{2,28})/i,
     /\bbei\s+([A-ZÄÖÜ][\w&.'’\- ]{1,28}?)(?:[,.]|$)/i,
     /لدى\s+([\u0600-\u06FF\w&.'’\- ]{2,28}?)(?:[,.]|$)/,

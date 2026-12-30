@@ -26,6 +26,8 @@ export interface Txn {
   kind: TxnKind;
   category: CategoryId;
   accountId: string;
+  /** Where a withdrawal landed. Older ones have none and only left their account. */
+  toAccountId?: string;
   note: string;
   merchant?: string;
   /** yyyy-mm-dd */

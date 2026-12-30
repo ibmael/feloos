@@ -3,10 +3,10 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions
 import { PopIn } from '../components/motion';
 import { Icon } from '../components/Icon';
 import { colors, family, radius, spacing, themedStyles } from '../theme';
-import { Button, Card, CategoryBadge, Chip, CountryBadge, Field, IconButton, Sheet, Segmented, Text, useKeyboardHeight, useLayout, type IconName } from '../components/ui';
+import { Button, Card, CategoryBadge, Chip, CountryBadge, Field, IconButton, Sheet, Segmented, Text, Toggle, useKeyboardHeight, useLayout, type IconName } from '../components/ui';
 import { DateField } from '../components/DateField';
 import { Rosette } from '../components/Rosette';
-import { useStore } from '../store';
+import { cashFor, useStore } from '../store';
 import { categoryColor, categoryIcon, SPEND_CATEGORIES, INCOME_CATEGORIES, type CategoryId } from '../lib/categories';
 import { CURRENCIES, CURRENCY_CODES, currencyToken, formatMoney, typedAmount, type CurrencyCode } from '../lib/money';
 import { frequentCategories, usualAmounts } from '../lib/selectors';
@@ -39,7 +39,10 @@ export function AddTransaction({ nav, capture, savedTxn, startCategory }: { nav:
   const [date, setDate] = useState(savedTxn?.date ?? (capture ? isoDate(new Date(capture.postedAt)) : isoDate(new Date())));
   const [outside, setOutside] = useState(Boolean(savedTxn?.pot));
   const [pot, setPot] = useState(savedTxn?.pot ?? '');
-  const [sheet, setSheet] = useState<'currency' | 'account' | 'note' | 'delete' | null>(null);
+  const [home, setHome] = useState(Boolean(savedTxn?.household));
+  // Where a withdrawal lands: the cash account unless he says otherwise.
+  const [landed, setLanded] = useState<string | null | undefined>(savedTxn?.kind === 'withdrawal' ? savedTxn.toAccountId ?? null : undefined);
+  const [sheet, setSheet] = useState<'currency' | 'account' | 'to' | 'note' | 'delete' | null>(null);
   const pots = [...new Set(state.txns.flatMap((txn) => txn.pot ? [txn.pot] : []))];
 
   const amount = Number(digits) || 0;
@@ -47,6 +50,8 @@ export function AddTransaction({ nav, capture, savedTxn, startCategory }: { nav:
   const typed = formatMoney(amount, currency, lang);
   const isWithdrawal = kind === 'withdrawal';
   const account = state.accounts.find((a) => a.id === accountId);
+  const toId = landed === undefined ? cashFor(state.accounts, accountId) : landed === accountId ? undefined : landed ?? undefined;
+  const toAccount = state.accounts.find((a) => a.id === toId);
   const needsCategory = !isWithdrawal && !category;
   const usual = category && !isWithdrawal && !isReview ? usualAmounts(state, category, currency) : [];
 
@@ -67,6 +72,8 @@ export function AddTransaction({ nav, capture, savedTxn, startCategory }: { nav:
       merchant: merchant.trim() || (!isReview ? note.trim() : '') || undefined,
       pot: outside ? pot.trim() : undefined,
       source: 'manual' as const,
+      household: kind === 'expense' && home,
+      toAccountId: isWithdrawal ? toAccount?.id ?? null : undefined,
     };
     if (savedTxn) {
       actions.updateTxn(savedTxn.id, entry);
@@ -154,7 +161,7 @@ export function AddTransaction({ nav, capture, savedTxn, startCategory }: { nav:
         />
 
         {isWithdrawal ? (
-          <Text size={14} color={colors.muted} align={layout.textAlign}>{t('withdrawalHint')}</Text>
+          <Text size={14} color={colors.muted} align={layout.textAlign}>{t(toAccount ? 'withdrawalMoved' : 'withdrawalHint')}</Text>
         ) : choosing ? (
           <View style={[styles.grid, { flexDirection: layout.row }]}>
             {shown.map((id) => (
@@ -194,8 +201,16 @@ export function AddTransaction({ nav, capture, savedTxn, startCategory }: { nav:
 
         <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
           {detail('wallet-outline', t('account'), account?.name ?? t('addNote'), () => setSheet('account'), false)}
+          {isWithdrawal ? detail('cash', t('withdrawTo'), toAccount?.name ?? t('withdrawNowhere'), () => setSheet('to'), true) : null}
           <View style={styles.detailLine}><DateField plain label={t('txnDate')} value={date} onChange={setDate} /></View>
           {detail('pencil-outline', t('note'), note.trim() || t('addNote'), () => setSheet('note'), true)}
+          {kind === 'expense' && (state.household.enabled || home) ? (
+            <View style={[styles.detail, styles.detailLine, { flexDirection: layout.row }]}>
+              <Icon name="home-heart" weight="duotone" size={23} color={colors.primary} />
+              <Text size={15} style={{ flex: 1 }} align={layout.textAlign}>{t('forHome')}</Text>
+              <Toggle label={t('forHome')} value={home} onChange={setHome} />
+            </View>
+          ) : null}
         </Card>
 
         {isReview ? (
@@ -218,6 +233,17 @@ export function AddTransaction({ nav, capture, savedTxn, startCategory }: { nav:
               ) : null}
             </Card>
           </>
+        ) : null}
+        {savedTxn && !isWithdrawal && !savedTxn.pot ? (
+          <Button
+            label={t('repeatToday')}
+            variant="soft"
+            icon="plus"
+            onPress={() => {
+              actions.addTxn({ ...savedTxn, date: undefined, source: 'manual' });
+              nav.back();
+            }}
+          />
         ) : null}
         {savedTxn ? <Button label={t('delete')} variant="danger" icon="trash-can-outline" onPress={() => setSheet('delete')} /> : null}
       </ScrollView>
@@ -248,6 +274,18 @@ export function AddTransaction({ nav, capture, savedTxn, startCategory }: { nav:
               <Text weight="medium" size={16} style={{ flex: 1 }} align={layout.textAlign}>{entry.name}</Text>
               <Text size={14} color={colors.muted}>{currencyToken(entry.currency, lang)}</Text>
               {entry.id === accountId ? <Icon name="check-circle" weight="fill" size={22} color={colors.primary} /> : null}
+            </Pressable>
+          ))}
+        </View>
+      </Sheet>
+
+      <Sheet visible={sheet === 'to'} onClose={() => setSheet(null)} title={t('withdrawTo')} icon="cash">
+        <View style={{ gap: spacing.sm }}>
+          {[...state.accounts.filter((entry) => entry.id !== accountId), null].map((entry) => (
+            <Pressable key={entry?.id ?? 'none'} onPress={() => { setLanded(entry?.id ?? null); setSheet(null); }} accessibilityRole="button" accessibilityState={{ selected: entry?.id === toAccount?.id }} style={[styles.option, entry?.id === toAccount?.id && styles.optionOn, { flexDirection: layout.row }]}>
+              <View style={[styles.dot, { backgroundColor: entry?.color ?? colors.borderStrong }]} />
+              <Text weight="medium" size={16} style={{ flex: 1 }} align={layout.textAlign}>{entry?.name ?? t('withdrawNowhere')}</Text>
+              {entry?.id === toAccount?.id ? <Icon name="check-circle" weight="fill" size={22} color={colors.primary} /> : null}
             </Pressable>
           ))}
         </View>

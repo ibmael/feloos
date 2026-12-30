@@ -70,7 +70,7 @@ export function Settings({ nav }: { nav: Nav }) {
     .map((rule) => ({ rule, due: occurrence(rule.anchor, rule.frequency, rule.nextIndex) }))
     .sort((a, b) => (a.due < b.due ? -1 : 1))[0];
   const household = state.household;
-  const householdLeft = toBase(state, household.budget, household.currency) - toBase(state, householdSpend(state, monthRange(monthKey(new Date()))), household.currency);
+  const householdLeft = toBase(state, household.budget, household.currency) - householdSpend(state, monthRange(monthKey(new Date())));
   const low = state.supplyItems.filter((item) => supplyStats(item, state.supplyEvents).low).length;
   const whole = (value: number) => money(value, undefined, { decimals: 0 });
 

@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './Icon';
 import { AnimatedBar, FadeIn, PopIn, PressScale, isRecolouring, motionAllowed } from './motion';
 import { colors, radius, shadow, spacing, type, type Weight, themedStyles } from '../theme';
+import { keptValue, rememberKept } from '../lib/kept';
 import { UNDO_MS, useStore } from '../store';
 
 export type { IconName };
@@ -97,6 +98,7 @@ export function Screen({
   overlay,
   onOffset,
   scrollY,
+  keep,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
@@ -112,11 +114,13 @@ export function Screen({
   onOffset?: (y: number) => void;
   /** Follows the scroll position, for something that moves along with it. */
   scrollY?: Animated.Value;
+  /** Comes back to where it was scrolled to, under this name. */
+  keep?: string;
 }) {
   const keyboard = useKeyboardHeight();
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   // Changing the palette rebuilds the screen; it comes back where it was scrolled to.
-  const startAt = useRef(isRecolouring() ? lastOffset : 0).current;
+  const startAt = useRef(isRecolouring() ? lastOffset : keep ? keptValue(keep, 0) : 0).current;
   const offset = useRef(startAt);
   useLayoutEffect(() => {
     lastOffset = startAt;
@@ -153,6 +157,7 @@ export function Screen({
               listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
                 offset.current = event.nativeEvent.contentOffset.y;
                 lastOffset = offset.current;
+                if (keep) rememberKept(keep, offset.current);
                 onOffset?.(offset.current);
               },
             })}

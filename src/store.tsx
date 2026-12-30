@@ -9,7 +9,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Localization from 'expo-localization';
 import { createSeedState } from './lib/seed';
 import { makeT, type Lang, type T, type TKey } from './i18n';
@@ -37,12 +36,15 @@ import { backupNoticeAt } from './lib/backupReminder';
 import { matchNewDraft } from './lib/captureDedup';
 import { occurrence, validDay } from './lib/recurring';
 import { isoDate, monthKey } from './lib/dates';
+import { loadText, saveText } from './lib/storage';
 import { playSound, type SoundName } from './lib/sounds';
 import type { IconName } from './components/Icon';
 import { budgetUsage, toBase } from './lib/selectors';
 import { acknowledgePayments, clearPayments, peekPayments, captureAvailable, captureEnabled, openCaptureSettings } from 'notification-capture';
 
 const STORAGE_KEY = 'feloos.state.v1';
+/** A record that would not open is moved here instead of being written over. */
+const BROKEN_KEY = 'feloos.state.broken';
 
 /** How long a message with an undo stays. The line under it runs out in the same time. */
 export const UNDO_MS = 6500;
@@ -73,11 +75,16 @@ export interface NewTxnInput {
   source?: TxnSource;
   household?: boolean;
   pot?: string;
+  /** Where a withdrawal goes: the cash account when left out, none of them when null. */
+  toAccountId?: string | null;
 }
 
 export interface StoreValue {
   state: AppState;
   ready: boolean;
+  /** The saved record is there but the phone could not read it. Nothing is written until it can. */
+  unreadable: boolean;
+  reload: () => void;
   lang: Lang;
   dir: 'ltr' | 'rtl';
   isRTL: boolean;
@@ -145,20 +152,41 @@ function uid(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
+/** Money taken out ends up as cash in hand, when there is a cash account to hold it. */
+export function cashFor(accounts: Account[], from: string): string | undefined {
+  return accounts.find((account) => account.kind === 'cash' && account.id !== from)?.id;
+}
+
+function landing(input: NewTxnInput, accounts: Account[], from: string): string | undefined {
+  return input.toAccountId === undefined ? cashFor(accounts, from) : input.toAccountId ?? undefined;
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(initialState);
   const [ready, setReady] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [unreadable, setUnreadable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      let raw: string | null;
       try {
-        const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if (!cancelled && raw) {
+        raw = await loadText(STORAGE_KEY);
+      } catch {
+        // Starting empty here would save the empty state over everything he recorded.
+        if (!cancelled) setUnreadable(true);
+        return;
+      }
+      if (cancelled) return;
+      setUnreadable(false);
+      try {
+        if (raw) {
           const parsed = JSON.parse(raw) as AppState;
-          if (parsed && parsed.version === 1 && parsed.settings) {
+          if (!parsed || parsed.version !== 1 || !parsed.settings) throw new Error('Not a record this version knows');
+          {
             const base = initialState();
             setState({
               ...base,
@@ -175,7 +203,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           }
         }
       } catch {
-        // A corrupt payload falls back to the starter state.
+        // It cannot be used, so the app starts fresh, but what was there is put aside first.
+        if (raw) await saveText(BROKEN_KEY, raw).catch(() => undefined);
       } finally {
         if (!cancelled) setReady(true);
       }
@@ -183,17 +212,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
+  const reload = useCallback(() => setAttempt((count) => count + 1), []);
 
   useEffect(() => {
     if (!ready) return;
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    const save = () => {
+      saveTimer.current = null;
+      saveText(STORAGE_KEY, JSON.stringify(state))
         .then(() => { if (state.captureSeen.length) acknowledgePayments(state.captureSeen); })
         .catch(() => undefined);
-    }, 200);
+    };
+    saveTimer.current = setTimeout(save, 200);
+    // Leaving the app right after saving must not lose what was saved.
+    const leaving = NativeState.addEventListener('change', (next) => {
+      if (next === 'active' || !saveTimer.current) return;
+      clearTimeout(saveTimer.current);
+      save();
+    });
     return () => {
+      leaving.remove();
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
   }, [state, ready]);
@@ -344,10 +382,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         date: input.date ?? isoDate(new Date()),
         source: input.source ?? 'manual',
         createdAt: Date.now(),
-        household: input.household,
+        household: input.household || undefined,
+        toAccountId: input.kind === 'withdrawal' ? landing(input, state.accounts, accountId) : undefined,
       };
 
-      const undo = () => setState((prev) => ({ ...prev, txns: prev.txns.filter((txn) => txn.id !== created.id) }));
+      // The alert goes with it, so the same limit can warn again.
+      const alerted = state.alertsSeen;
+      const undo = () => setState((prev) => ({ ...prev, alertsSeen: prev.alertsSeen.filter((key) => alerted.includes(key)), txns: prev.txns.filter((txn) => txn.id !== created.id) }));
       showToast({
         tone: 'done',
         title: t('savedAmount', { amount: formatMoney(created.amount, created.currency, lang) }),
@@ -397,13 +438,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       return created;
     },
-    [showToast, state.accounts, state.settings.currency, lang, t]
+    [showToast, state.accounts, state.alertsSeen, state.settings.currency, lang, t]
   );
 
   const removeTxn = useCallback((id: string) => {
-    sound('removed');
+    const gone = state.txns.find((txn) => txn.id === id);
+    if (!gone) return;
     setState((prev) => ({ ...prev, txns: prev.txns.filter((txn) => txn.id !== id) }));
-  }, [sound]);
+    const name = gone.merchant || gone.note || t(gone.kind === 'withdrawal' ? 'withdrawal' : `cat.${gone.category}`);
+    showToast({
+      tone: 'info', icon: 'trash-can-outline', sound: 'removed',
+      title: t('removed', { name: `\u2068${name}\u2069` }),
+      body: formatMoney(gone.amount, gone.currency, lang),
+      undo: () => setState((prev) => (prev.txns.some((txn) => txn.id === id) ? prev : { ...prev, txns: [gone, ...prev.txns] })),
+    });
+  }, [state.txns, showToast, lang, t]);
 
   const upsertBudget = useCallback<StoreValue['actions']['upsertBudget']>((input) => {
     setState((prev) => {
@@ -411,7 +460,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (existing) {
         return {
           ...prev,
-          budgets: prev.budgets.map((b) =>
+          // One budget to a category: moving this one onto another's takes its place.
+          budgets: prev.budgets.filter((b) => b.id === existing.id || b.category !== input.category).map((b) =>
             b.id === existing.id
               ? { ...b, amount: input.amount, currency: prev.settings.currency, category: input.category, alertAt: input.alertAt ?? b.alertAt }
               : b
@@ -495,11 +545,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const removeAccount = useCallback((id: string) => {
     sound('removed');
-    setState((prev) => ({
-      ...prev,
-      accounts: prev.accounts.filter((a) => a.id !== id),
-      txns: prev.txns.filter((t) => t.accountId !== id),
-    }));
+    setState((prev) => {
+      const accounts = prev.accounts.filter((a) => a.id !== id);
+      const heir = accounts[0]?.id;
+      return {
+        ...prev,
+        accounts,
+        txns: prev.txns.filter((t) => t.accountId !== id).map((t) => (t.toAccountId === id ? { ...t, toAccountId: undefined } : t)),
+        // A bill still has to be paid, from an account that exists.
+        recurring: heir ? prev.recurring.map((rule) => (rule.accountId === id ? { ...rule, accountId: heir } : rule)) : prev.recurring,
+      };
+    });
   }, [sound]);
 
   const updateHousehold = useCallback((patch: Partial<Household>) => {
@@ -592,7 +648,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const removeRule=useCallback((id:string)=>{sound('removed');setState(prev=>({...prev,recurring:prev.recurring.filter(x=>x.id!==id)}));},[sound]);
   const resolveRule=useCallback((id:string,index:number,post:boolean)=>{
     const createdAt=Date.now();
-    if(post)sound(state.recurring.find(x=>x.id===id)?.kind==='income'?'income':'spend');
+    const before=state.recurring.find(x=>x.id===id);
+    if(!before||before.nextIndex!==index)return;
+    const due=occurrence(before.anchor,before.frequency,index);
+    if(post)showToast({
+      tone:'done',icon:before.kind==='income'?'tray-arrow-down':undefined,sound:before.kind==='income'?'income':'spend',
+      title:t('savedAmount',{amount:formatMoney(before.amount,before.currency,lang)}),body:before.title,
+      undo:()=>setState(prev=>({...prev,txns:prev.txns.filter(x=>x.id!==`rec-${id}-${due}`),recurring:prev.recurring.map(x=>x.id===id&&x.nextIndex===index+1?{...x,nextIndex:index}:x)})),
+    });
     setState(prev=>{
       const rule=prev.recurring.find(x=>x.id===id);
       if(!rule||rule.nextIndex!==index) return prev;
@@ -601,7 +664,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const txn:Txn={ id:`rec-${id}-${due}`, amount:rule.amount,currency:rule.currency,kind:rule.kind,category:rule.kind==='income'?'salary':rule.category,accountId:rule.accountId, note:rule.title,date:due,source:'manual',createdAt };
       return {...prev,txns:post&&!prev.txns.some(t=>t.id===txn.id)?[txn,...prev.txns]:prev.txns,recurring:prev.recurring.map(x=>x.id===id?{...x,nextIndex:index+1}:x)};
     });
-  },[sound,state.recurring]);
+  },[showToast,state.recurring,lang,t]);
 
   const syncCaptures = useCallback(() => {
     const incoming = peekPayments();
@@ -657,10 +720,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         accountId: account.id,
         note: input.note ?? '',
         merchant: input.merchant?.trim() || undefined,
-        date: isoDate(new Date(capture.postedAt)),
+        date: input.date ?? isoDate(new Date(capture.postedAt)),
         createdAt,
         source: capture.channel,
-        household: false,
+        household: input.household || undefined,
+        toAccountId: input.kind === 'withdrawal' ? landing(input, prev.accounts, account.id) : undefined,
         pot: input.pot?.trim().slice(0, 50) || undefined,
       };
       return { ...prev, txns: [txn, ...prev.txns], captures: prev.captures.filter((item) => item.id !== id) };
@@ -673,7 +737,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return { ...prev, txns: prev.txns.map((txn) => {
         if (txn.id !== id) return txn;
         return {
-          ...txn, amount: input.amount, currency: input.currency!, kind: input.kind ?? txn.kind,
+          ...txn, amount: input.amount, currency: input.currency!, kind: input.kind ?? txn.kind, date: input.date ?? txn.date,
+          household: input.household || undefined, toAccountId: input.kind === 'withdrawal' ? input.toAccountId ?? undefined : undefined,
           accountId: input.accountId!, category: input.category, note: input.note ?? '',
           merchant: input.merchant?.trim() || undefined, pot: input.pot?.trim().slice(0, 50) || undefined,
         };
@@ -715,6 +780,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       ready,
+      unreadable,
+      reload,
       lang,
       dir: lang === 'ar' ? 'rtl' : 'ltr',
       isRTL: lang === 'ar',
@@ -760,7 +827,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
     }),
     [
-      state, ready, lang, t, toast, money, num,
+      state, ready, unreadable, reload, lang, t, toast, money, num,
       completeOnboarding, setLang, setCountry, setBaseCurrency, updateSettings, setAvatar, setTheme,
       addTxn, removeTxn, updateTxn, upsertBudget, removeBudget, addGoal, contributeToGoal, removeGoal,
       addAccount, removeAccount, updateHousehold, addMember, removeMember, restoreBackup, eraseAll,

@@ -51,7 +51,7 @@ export function Budgets({ nav }: { nav: Nav }) {
     if (!budget) return;
     setEditing(id);
     setCategory(budget.category);
-    setAmountText(String(convert(budget.amount, budget.currency, state.settings.currency)));
+    setAmountText(String(Number(convert(budget.amount, budget.currency, state.settings.currency).toFixed(2))));
     setThreshold(budget.alertAt);
     setSheetOpen(true);
   };

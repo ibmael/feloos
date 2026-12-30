@@ -2,7 +2,7 @@ import type { AppState } from '../types';
 import type { Lang, T, TKey } from '../i18n';
 import { detectCategory } from './categories';
 import { byCategory, spendTotal, topPlaces } from './selectors';
-import { monthKey, monthRange, weekRange, isoDate, type Range } from './dates';
+import { monthKey, monthRange, sameDays, weekRange, isoDate, type Range } from './dates';
 import type { CurrencyCode } from './money';
 
 export interface AskRow {
@@ -49,15 +49,15 @@ function rangeFor(period: PeriodId): { range: Range; previous: Range; label: str
     }
     case 'thisWeek':
     case 'lastWeek': {
-      const anchor = period === 'lastWeek' ? new Date(day.getTime() - 7 * 86400000) : day;
+      const anchor = period === 'lastWeek' ? new Date(day.getFullYear(), day.getMonth(), day.getDate() - 7) : day;
       const current = weekRange(anchor);
-      const previous = weekRange(new Date(anchor.getTime() - 7 * 86400000));
+      const previous = weekRange(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - 7));
       return { range: current, previous, label: period };
     }
     case 'today':
     case 'yesterday': {
-      const anchor = period === 'yesterday' ? new Date(day.getTime() - 86400000) : day;
-      const previous = new Date(anchor.getTime() - 86400000);
+      const anchor = period === 'yesterday' ? new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1) : day;
+      const previous = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - 1);
       return {
         range: { start: anchor, end: anchor },
         previous: { start: previous, end: previous },
@@ -113,7 +113,10 @@ export function askData({ state, question, lang, t, money }: AskInput): AskAnswe
   if (!text) return null;
 
   const period = detectPeriod(text);
-  const { range, previous, label } = rangeFor(period);
+  const asked = rangeFor(period);
+  const { label } = asked;
+  // Half a month is held against half of the one before, not against all of it.
+  const { range, previous } = sameDays(asked.range, asked.previous);
   const when = periodLabel(label, lang);
   const periodWordText = periodWord(label, lang);
   const lower = text.toLowerCase();
