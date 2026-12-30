@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { colors, spacing, themedStyles } from '../theme';
+import { keptValue } from '../lib/kept';
 import { useStore } from '../store';
 import { FadeIn } from './motion';
 import { Rosette } from './Rosette';
@@ -19,6 +20,7 @@ export function SubPage({
   onBack,
   hero,
   scroll = true,
+  keep,
   children,
 }: {
   id: string;
@@ -26,16 +28,18 @@ export function SubPage({
   onBack: () => void;
   hero: React.ReactNode;
   scroll?: boolean;
+  keep?: string;
   children: React.ReactNode;
 }) {
   const { t } = useStore();
   const layout = useLayout();
   const scrollY = useRef(new Animated.Value(0)).current;
-  const [scrolled, setScrolled] = useState(false);
+  const [scrolled, setScrolled] = useState(keep ? keptValue(keep, 0) > 4 : false);
   return (
     <Screen
       bleed
       scroll={scroll}
+      keep={keep}
       scrollY={scrollY}
       onOffset={(y) => setScrolled(y > 4)}
       contentStyle={{ paddingTop: spacing.lg }}

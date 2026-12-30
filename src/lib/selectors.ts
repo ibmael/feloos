@@ -195,9 +195,11 @@ export function budgetUsage(state: AppState, month: string): BudgetUsage[] {
 export function accountBalance(state: AppState, accountId: string): number {
   const account = state.accounts.find((a) => a.id === accountId);
   if (!account) return 0;
-  return state.txns
-    .filter((t) => isPersonal(t) && t.accountId === accountId)
-    .reduce((sum, t) => sum + (t.kind === 'income' ? 1 : -1) * convert(t.amount, t.currency, account.currency), account.opening);
+  return state.txns.filter(isPersonal).reduce((sum, t) => {
+    const amount = convert(t.amount, t.currency, account.currency);
+    if (t.accountId === accountId) return sum + (t.kind === 'income' ? amount : -amount);
+    return t.toAccountId === accountId ? sum + amount : sum;
+  }, account.opening);
 }
 
 export function netWorth(state: AppState): number {
@@ -345,11 +347,41 @@ export interface DailyAllowance {
   over: number;
 }
 
+/** Spent in the categories that have a budget. Rent never counts against a food budget. */
+export function budgetedSpend(state: AppState, range: Range): number {
+  const covered = new Set(state.budgets.map((budget) => budget.category));
+  return txnsIn(state, range)
+    .filter((t) => t.kind === 'expense' && covered.has(t.category))
+    .reduce((sum, t) => sum + txnAmount(state, t), 0);
+}
+
+export interface MonthLine {
+  /** Spent up to and including each day: up to today for the month still going. */
+  days: number[];
+  /** The whole month before it, the same way. */
+  before: number[];
+  /** How many days wide the picture is. */
+  length: number;
+}
+
+/** The month as a line that only rises, with the month before to hold it against. */
+export function monthLine(state: AppState, month: string, now = new Date()): MonthLine {
+  const running = (range: Range) => {
+    let sum = 0;
+    return dailySeries(state, range).map((day) => (sum += day.amount));
+  };
+  const range = monthRange(month);
+  const past = monthRange(monthKey(new Date(range.start.getFullYear(), range.start.getMonth() - 1, 1)));
+  const length = range.end.getDate();
+  const days = running(range);
+  return { days: month === monthKey(now) ? days.slice(0, now.getDate()) : days, before: running(past).slice(0, length), length };
+}
+
 /** Null when there is no budget to share out. */
 export function dailyAllowance(state: AppState, now = new Date()): DailyAllowance | null {
   const limit = monthBudgetTotal(state);
   if (limit <= 0) return null;
-  const left = limit - spendTotal(state, monthRange(monthKey(now)));
+  const left = limit - budgetedSpend(state, monthRange(monthKey(now)));
   const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
   // Never more than he actually has.
   return { amount: Math.max(0, Math.min(left, netWorth(state))) / days, over: Math.max(0, -left) };

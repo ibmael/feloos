@@ -69,6 +69,21 @@ export function dayLabel(iso: string, lang: Lang, today = new Date()): string {
   return `${day} ${date.getDate()}`;
 }
 
+/** The weekday under a narrow column. In Arabic the article goes: cut to three letters it makes Sunday and Wednesday look the same. */
+export function weekdayShort(iso: string, lang: Lang): string {
+  const day = fromISO(iso).getDay();
+  return lang === 'ar' ? AR_DAYS[day].slice(2) : EN_DAYS[day].slice(0, 3);
+}
+
+/** In how many days, as people say it. */
+export function inDays(days: number, lang: Lang): string {
+  if (days <= 0) return lang === 'ar' ? 'النهاردة' : 'today';
+  if (days === 1) return lang === 'ar' ? 'بكرة' : 'tomorrow';
+  if (lang === 'en') return `in ${days} days`;
+  if (days === 2) return 'بعد يومين';
+  return `بعد ${days} ${days % 100 >= 3 && days % 100 <= 10 ? 'أيام' : 'يوم'}`;
+}
+
 /** A stored 24-hour time as people say it: 20:00 is 8:00 PM. */
 export function timeLabel(time: string, lang: Lang): string {
   const [hours, minutes] = time.split(':').map(Number);
@@ -119,6 +134,18 @@ export function weekRange(d: Date): Range {
 export function monthRange(key: string): Range {
   const [y, m] = key.split('-').map(Number);
   return { start: new Date(y, m - 1, 1), end: new Date(y, m, 0) };
+}
+
+/**
+ * Two periods held to the same number of days: a period still going is cut at today, and
+ * the one before it at the same point. Two finished ones stay whole.
+ */
+export function sameDays(range: Range, previous: Range, now = new Date()): { range: Range; previous: Range } {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (range.end <= today || range.start > today) return { range, previous };
+  const end = new Date(previous.start);
+  end.setDate(end.getDate() + daysBetween(range.start, today));
+  return { range: { start: range.start, end: today }, previous: { start: previous.start, end: end < previous.end ? end : previous.end } };
 }
 
 export function inRange(iso: string, range: Range): boolean {

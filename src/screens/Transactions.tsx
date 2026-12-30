@@ -11,11 +11,12 @@ import {dayLabel,dayMonth,fromISO,isoDate} from '../lib/dates';
 import {normalizeDigits} from '../lib/receipt';
 import { SubPage } from '../components/SubPage';
 import type {Nav} from '../nav';
+import {useKept} from '../lib/kept';
 import { DateField } from '../components/DateField';
 const empty={text:'',category:'',account:'',kind:'',from:'',to:'',pot:''};
 function dateOK(s:string){return !s||(/^\d{4}-\d{2}-\d{2}$/.test(s)&&isoDate(fromISO(s))===s);}
 export function Transactions({nav}:{nav:Nav}){
- const {state,t,lang}=useStore(); const layout=useLayout(); const [f,setF]=useState(empty); const [open,setOpen]=useState(false);const [limit,setLimit]=useState(50);
+ const {state,t,lang}=useStore(); const layout=useLayout(); const [f,setF]=useKept('ledger',empty); const [open,setOpen]=useState(false);const [limit,setLimit]=useKept('ledger-limit',50);
  const set=(k:keyof typeof f,v:string)=>{setF(p=>({...p,[k]:v}));setLimit(50);};
  const pots=[...new Set(state.txns.flatMap(x=>x.pot?[x.pot]:[]))];
  const ok=dateOK(f.from)&&dateOK(f.to)&&(!f.to||!f.from||f.from<=f.to);
@@ -25,7 +26,7 @@ export function Transactions({nav}:{nav:Nav}){
  // A weekday names a day only while it is within the last week.
  const weekAgo=new Date();weekAgo.setDate(weekAgo.getDate()-6);const recent=isoDate(weekAgo);
  const chips=(key:'kind'|'category'|'account'|'pot',label:string,items:{id:string;label:string}[])=><View style={{gap:spacing.xs,marginBottom:spacing.md}}><Text weight="semibold" size={13} align={layout.textAlign}>{label}</Text><View style={{flexDirection:layout.row,flexWrap:'wrap',gap:spacing.xs}}>{[{id:'',label:t('all')},...items].map(i=><Chip key={i.id} label={i.label} active={f[key]===i.id} onPress={()=>set(key,i.id)}/>)}</View></View>;
- return <SubPage id="transactions" title={t('ledgerTitle')} onBack={nav.back} hero={<View style={{flexDirection:layout.row,alignItems:'center',gap:spacing.sm}}><View style={{flex:1}}><Field placeholder={t('ledgerSearch')} accessibilityLabel={t('ledgerSearch')} value={f.text} onChangeText={v=>set('text',v)}/></View><IconButton icon="filter-outline" accessibilityLabel={t('ledgerFilters')} color={filtered?colors.brand:colors.onBrand} background={filtered?colors.onBrand:colors.onBrandSoft} onPress={()=>setOpen(true)}/></View>}>
+ return <SubPage id="transactions" keep="ledger-y" title={t('ledgerTitle')} onBack={nav.back} hero={<View style={{flexDirection:layout.row,alignItems:'center',gap:spacing.sm}}><View style={{flex:1}}><Field placeholder={t('ledgerSearch')} accessibilityLabel={t('ledgerSearch')} value={f.text} onChangeText={v=>set('text',v)}/></View><IconButton icon="filter-outline" accessibilityLabel={t('ledgerFilters')} color={filtered?colors.brand:colors.onBrand} background={filtered?colors.onBrand:colors.onBrandSoft} onPress={()=>setOpen(true)}/></View>}>
  {filtered?<View style={{flexDirection:layout.row,marginBottom:spacing.md}}><Chip label={t('ledgerReset')} icon="close" onPress={()=>{setF({...empty,text:f.text});setLimit(50);}}/></View>:null}
  {!ok?<Text color={colors.danger}>{t('ledgerDateError')}</Text>:!rows.length?<EmptyState icon="magnify" title={t(state.txns.length?'ledgerEmpty':'recentEmpty')}/>:days.map(([day,list])=><View key={day} style={{marginBottom:spacing.lg,gap:spacing.sm}}>
   <Text weight="semibold" size={14} color={colors.muted} align={layout.textAlign}>{day>=recent?dayLabel(day,lang):`${dayMonth(day,lang)} ${day.slice(0,4)}`}</Text>

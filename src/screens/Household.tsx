@@ -7,7 +7,7 @@ import { SummaryText } from '../components/SummaryPanel';
 import { TxnRow } from '../components/TxnRow';
 import { useStore } from '../store';
 import { monthKey, monthRange } from '../lib/dates';
-import { householdSpend } from '../lib/selectors';
+import { householdSpend, toBase } from '../lib/selectors';
 import { categoryColor } from '../lib/categories';
 import { CategoryBadge } from '../components/ui';
 import { SubPage } from '../components/SubPage';
@@ -39,7 +39,9 @@ export function Household({ nav }: { nav: Nav }) {
   const month = monthKey(new Date());
   const range = useMemo(() => monthRange(month), [month]);
   const spent = householdSpend(state, range);
-  const ratio = state.household.budget ? spent / state.household.budget : 0;
+  // Spending comes in the main currency; the budget may have been set in another.
+  const limit = toBase(state, state.household.budget, state.household.currency);
+  const ratio = limit ? spent / limit : 0;
 
   const shared = state.txns
     .filter((txn) => txn.household && txn.date.startsWith(month))
@@ -62,8 +64,8 @@ export function Household({ nav }: { nav: Nav }) {
         <SummaryText
           label={t('remaining')}
           danger={ratio > 1}
-          value={money(state.household.budget - spent, state.household.currency, { decimals: 0 })}
-          note={`${t('spent')} ${money(spent, state.household.currency, { decimals: 0 })} ${t('ofBudget', { amount: money(state.household.budget, state.household.currency, { decimals: 0 }) })}`}
+          value={money(limit - spent, undefined, { decimals: 0 })}
+          note={`${t('spent')} ${money(spent, undefined, { decimals: 0 })} ${t('ofBudget', { amount: money(limit, undefined, { decimals: 0 }) })}`}
         >
           <Button variant="onBrand" icon="pencil-outline" label={t('editBudget')} onPress={openBudget} style={{ marginTop: spacing.md }} />
         </SummaryText>
@@ -105,15 +107,15 @@ export function Household({ nav }: { nav: Nav }) {
               <View key={member.id} style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
                 <View style={[styles.avatar, { backgroundColor: MEMBER_COLORS[index % MEMBER_COLORS.length] }]}>
                   <Text weight="semibold" size={17} color={colors.white}>
-                    {member.name.slice(0, 1).toUpperCase()}
+                    {(member.name || t('you')).slice(0, 1).toUpperCase()}
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text size={15} weight="semibold" align={layout.textAlign}>
-                    {member.name}
+                    {member.name || t('you')}
                   </Text>
                   <Text size={12} color={colors.muted} align={layout.textAlign}>
-                    {t('shareOf')} {num(Math.round(member.share * 100), 0)}% · {money(spent * member.share, state.household.currency, { decimals: 0 })}
+                    {t('shareOf')} {num(Math.round(member.share * 100), 0)}% · {money(spent * member.share, undefined, { decimals: 0 })}
                   </Text>
                 </View>
                 {state.household.members.length > 1 ? (

@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '../components/Icon';
-import { colors, radius, spacing, themedStyles } from '../theme';
-import { Button, Card, Field, Text, useLayout } from '../components/ui';
+import { colors, spacing, themedStyles } from '../theme';
+import { Button, Card, CategoryBadge, Chip, Field, IconButton, Screen, Text, useLayout } from '../components/ui';
+import { PopIn } from '../components/motion';
+import { Rosette } from '../components/Rosette';
+import { categoryColor, categoryIcon } from '../lib/categories';
+import { dayLabel, isoDate } from '../lib/dates';
+import { formatMoney } from '../lib/money';
 import { useStore } from '../store';
 import { parseExpenseSentence } from '../lib/parseExpense';
 import type { Nav } from '../nav';
@@ -45,7 +50,7 @@ function loadNativeSpeech(): any | null {
 }
 
 export function Voice({ nav }: { nav: Nav }) {
-  const { state, t, lang, money, actions } = useStore();
+  const { state, t, lang, actions } = useStore();
   const layout = useLayout();
   const [listening, setListening] = useState(false);
   const [text, setText] = useState('');
@@ -58,6 +63,7 @@ export function Voice({ nav }: { nav: Nav }) {
 
   const parsed = text.trim() ? parseExpenseSentence(text) : null;
   const account = state.accounts[0];
+  const currency = parsed?.currency ?? state.settings.currency;
 
   useEffect(() => {
     const native = loadNativeSpeech();
@@ -185,150 +191,86 @@ export function Voice({ nav }: { nav: Nav }) {
       accountId: account.id,
       note: parsed.note ?? '',
       merchant: parsed.merchant,
+      date: parsed.date,
       source: 'voice',
     });
     nav.back();
   };
 
   return (
-    <View style={styles.root}>
-      <View style={[styles.header, { flexDirection: layout.row }]}>
-        <Pressable onPress={nav.back} style={styles.close} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('close')}>
-          <Icon name="close" size={20} color={colors.ink} />
-        </Pressable>
-        <Text weight="semibold" size={16}>
-          {t('voiceTitle')}
-        </Text>
-        <View style={{ width: 36 }} />
-      </View>
-
-      <View style={{ padding: spacing.xl, gap: spacing.xl, alignItems: 'center' }}>
-        <Text size={14} color={colors.muted} align="center">
-          {t('voiceHint')}
-        </Text>
-
-        <View style={styles.micWrap}>
-          {[0, 1, 2].map((ring) => (
-            <Animated.View
-              key={ring}
-              pointerEvents="none"
-              style={[
-                styles.ripple,
-                {
-                  opacity: ripple.interpolate({ inputRange: [0, 1], outputRange: [0, 0.28 - ring * 0.07] }),
-                  transform: [
-                    {
-                      scale: ripple.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [1 + ring * 0.06, 1.35 + ring * 0.28],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            />
-          ))}
-          <Pressable
-            onPress={start}
-            style={styles.mic}
-            accessibilityLabel={listening ? t('voiceStop') : t('voiceTap')}
-          >
-            <Icon name={listening ? 'stop' : 'microphone'} weight="duotone" size={52} color={colors.white} />
-          </Pressable>
-        </View>
-        <Text size={13} weight="medium" color={listening ? colors.danger : colors.inkSoft}>
-          {listening ? t('voiceListening') : t('voiceTap')}
-        </Text>
-
-        {!supported ? (
-          <Text size={12} color={colors.warn} align="center">
-            {t('voiceUnsupported')}
+    <Screen
+      bleed
+      contentStyle={{ paddingTop: spacing.xl, gap: spacing.lg }}
+      hero={
+        <View style={styles.hero}>
+          <Rosette id="voice" size={420} style={[{ top: -70 }, layout.isRTL ? { left: -160 } : { right: -160 }]} />
+          <View style={[styles.header, { flexDirection: layout.row }]}>
+            <IconButton icon="close" accessibilityLabel={t('close')} onPress={nav.back} color={colors.onBrand} background={colors.onBrandSoft} />
+            <Text weight="bold" size={19} color={colors.onBrand} align="center" style={{ flex: 1 }} accessibilityRole="header">{t('voiceTitle')}</Text>
+            <View style={{ width: 48 }} />
+          </View>
+          <View style={styles.micWrap}>
+            {[0, 1, 2].map((ring) => (
+              <Animated.View
+                key={ring}
+                pointerEvents="none"
+                style={[
+                  styles.ripple,
+                  {
+                    opacity: ripple.interpolate({ inputRange: [0, 1], outputRange: [0, 0.34 - ring * 0.08] }),
+                    transform: [{ scale: ripple.interpolate({ inputRange: [0, 1], outputRange: [1 + ring * 0.06, 1.35 + ring * 0.28] }) }],
+                  },
+                ]}
+              />
+            ))}
+            <Pressable onPress={start} style={styles.mic} accessibilityRole="button" accessibilityLabel={listening ? t('voiceStop') : t('voiceTap')}>
+              <Icon name={listening ? 'stop' : 'microphone'} weight="duotone" size={52} color={colors.white} />
+            </Pressable>
+          </View>
+          {/* What it heard, as it hears it. Until then, what to do. */}
+          <Text weight="bold" size={text.trim() ? 24 : 18} color={colors.onBrand} align="center" numberOfLines={3}>
+            {text.trim() || t(listening ? 'voiceListening' : 'voiceTap')}
           </Text>
-        ) : null}
-
-        {notice ? (
-          <Text size={12} color={colors.warn} align="center">
-            {notice}
-          </Text>
-        ) : null}
-
-        <View style={{ width: '100%', gap: spacing.md }}>
-          <Field
-            label={t('voiceTypeInstead')}
-            placeholder={t('quickEntryHint')}
-            value={text}
-            onChangeText={setText}
-          />
         </View>
+      }
+    >
+      {notice || !supported ? <Text size={13} color={colors.warn} align="center">{notice ?? t('voiceUnsupported')}</Text> : null}
 
-        {parsed ? (
-          <Card style={{ width: '100%', gap: spacing.md }}>
-            <Text size={12} color={colors.muted} align={layout.textAlign}>
-              {t('voiceHeard')}
-            </Text>
-            <Text weight="bold" size={26} align={layout.textAlign}>
-              {parsed.amount ? money(parsed.amount, parsed.currency ?? state.settings.currency) : '—'}
-            </Text>
-            <View style={{ flexDirection: layout.row, gap: spacing.sm, flexWrap: 'wrap' }}>
-              <View style={styles.tag}>
-                <Text size={12} weight="medium" color={colors.primary}>
-                  {t(`cat.${parsed.category}` as 'cat.food')}
+      {parsed ? (
+        <PopIn key={parsed.category} from={0.96}>
+          <Card style={{ gap: spacing.lg }}>
+            <View style={{ flexDirection: layout.row, alignItems: 'center', gap: spacing.md }}>
+              <CategoryBadge icon={categoryIcon(parsed.category)} color={categoryColor(parsed.category)} size={52} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text weight="bold" size={26} align={layout.textAlign} color={parsed.kind === 'income' ? colors.positive : colors.ink}>
+                  {parsed.amount ? formatMoney(parsed.amount, currency, lang) : t('typeAmount')}
                 </Text>
-              </View>
-              {parsed.merchant ? (
-                <View style={styles.tag}>
-                  <Text size={12} weight="medium" color={colors.primary}>
-                    {parsed.merchant}
-                  </Text>
-                </View>
-              ) : null}
-              <View style={styles.tag}>
-                <Text size={12} weight="medium" color={colors.primary}>
-                  {account?.name}
+                <Text size={13} color={colors.muted} align={layout.textAlign}>
+                  {[t(`cat.${parsed.category}` as 'cat.food'), parsed.merchant, dayLabel(parsed.date ?? isoDate(new Date()), lang), account?.name].filter(Boolean).join(' · ')}
                 </Text>
               </View>
             </View>
             <Button label={t('voiceAdd')} icon="plus" onPress={add} disabled={!parsed.amount} />
           </Card>
-        ) : null}
-      </View>
-    </View>
+        </PopIn>
+      ) : (
+        <View style={{ gap: spacing.sm }}>
+          <Text size={14} color={colors.muted} align={layout.textAlign}>{t('voiceTry')}</Text>
+          <View style={{ flexDirection: layout.row, flexWrap: 'wrap', gap: spacing.sm }}>
+            {(['voiceExample1', 'voiceExample2', 'voiceExample3'] as const).map((key) => <Chip key={key} label={t(key)} onPress={() => { Keyboard.dismiss(); setText(t(key)); }} />)}
+          </View>
+        </View>
+      )}
+
+      <Field label={t('voiceTypeInstead')} placeholder={t('quickEntryHint')} value={text} onChangeText={setText} />
+    </Screen>
   );
 }
 
 const styles = themedStyles(() => StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.canvas },
-  header: { alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg },
-  close: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.border,
-  },
-  micWrap: { alignItems: 'center', justifyContent: 'center' },
-  ripple: {
-    position: 'absolute',
-    width: 132,
-    height: 132,
-    borderRadius: 66,
-    backgroundColor: colors.coin,
-  },
-  mic: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
-    backgroundColor: colors.coin,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tag: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
-  },
+  hero: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, backgroundColor: colors.brand, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden', gap: spacing.xl },
+  header: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
+  micWrap: { alignItems: 'center', justifyContent: 'center', height: 150 },
+  ripple: { position: 'absolute', width: 132, height: 132, borderRadius: 66, backgroundColor: colors.coin },
+  mic: { width: 108, height: 108, borderRadius: 54, backgroundColor: colors.coin, alignItems: 'center', justifyContent: 'center' },
 }));
